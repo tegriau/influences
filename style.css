@@ -1,0 +1,44 @@
+/* Feuilles de styles personnalisées pour Influences */
+
+/* Animation de survol des cartes dans la rivière */
+.court-card {
+    transition: transform 0.2s ease, margin 0.2s ease, z-index 0.2s ease;
+}
+
+.court-card:hover {
+    transform: translateY(-8px) scale(1.05);
+    z-index: 30 !important;
+}
+
+/* Personnalisation de la barre de défillement des logs */
+#game-logs::-webkit-scrollbar {
+    width: 6px;
+}
+#game-logs::-webkit-scrollbar-track {
+    background: #1c1917;
+}
+#game-logs::-webkit-scrollbar-thumb {
+    background: #44403c;
+    border-radius: 3px;
+}
+
+/* Style des cartes et indicateurs */
+.bound-marker {
+    animation: bounce-subtle 1.5s infinite alternate ease-in-out;
+}
+
+@keyframes bounce-subtle {
+    0% { transform: translateY(0); }
+    100% { transform: translateY(-4px); }
+}
+
+/* Effet de surbrillance pour la pose des sections */
+.court-card.highlight-target {
+    border-color: #f59e0b !important;
+    box-shadow: 0 0 15px rgba(245, 158, 11, 0.4);
+    transform: translateY(-4px);
+}
+
+.court-card.highlight-target:hover {
+    filter: brightness(1.2);
+}
