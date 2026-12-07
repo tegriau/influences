@@ -4114,7 +4114,7 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 function toggleFullscreen() {
-    const target = document.querySelector('.game-layout') || document.documentElement;
+    const target = document.documentElement;
 
     if (!document.fullscreenElement) {
         if (target.requestFullscreen) {

@@ -26,10 +26,10 @@
                     <div>Joueur 1 : <span id="p1-score" class="font-black text-amber-400">0</span> pts</div>
                     <div>IA : <span id="p2-score" class="font-black text-blue-400">0</span> pts</div>
                 </div>
-                <div class="flex flex-wrap gap-1.5 md:space-x-2
-                    <button onclick="exportDataToJson()" class="px-2.5 py-1.5 min-h-[36px] bg-emerald-700 active:bg-emerald-500 hover:bg-emerald-600 text-white rounded text-xs font-bold shadow">
+                <div class="flex flex-wrap gap-1.5 md:space-x-2">
+                    <!-- <button onclick="exportDataToJson()" class="px-2.5 py-1.5 min-h-[36px] bg-emerald-700 active:bg-emerald-500 hover:bg-emerald-600 text-white rounded text-xs font-bold shadow">
                         📥 JSON
-                    </button>
+                    </button> -->
                     <button onclick="toggleRulesModal()" class="px-2.5 py-1.5 min-h-[36px] bg-stone-800 active:bg-stone-600 hover:bg-stone-700 rounded text-xs font-bold">
                         Règles
                     </button>
@@ -41,14 +41,14 @@
                     >
                         📜 Masquer Log
                     </button>
-                    <button
+                    <!-- <button
                         id="btn-fullscreen"
                         type="button"
                         onclick="toggleFullscreen()"
                         class="px-2.5 py-1.5 min-h-[36px] bg-stone-800 active:bg-stone-600 hover:bg-stone-700 text-stone-200 rounded text-xs font-bold shadow"
                     >
                         ⛶ Plein écran
-                    </button>
+                    </button> -->
                 </div>
             </header>
 
@@ -140,7 +140,7 @@
 
         <!-- 4. La Cour centrale -->
         <section class="court-box bg-stone-950 p-2.5 md:p-4 rounded-xl border border-stone-800 shadow flex flex-col justify-center min-h-[11rem] md:min-h-[17rem]">
-            <div id="circle-info" class="text-[11px] md:text-xs text-stone-400 mb-1.5 md:mb-2 font-medium"></div>
+            <!-- <div id="circle-info" class="text-[11px] md:text-xs text-stone-400 mb-1.5 md:mb-2 font-medium"></div> -->
             <div id="court-container" class="flex flex-row flex-nowrap justify-start items-center min-h-[9rem] md:min-h-[12.5rem] py-2 md:py-4 overflow-x-auto overflow-y-visible px-2 md:px-4"></div>
         </section>
 

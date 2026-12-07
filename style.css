@@ -166,17 +166,18 @@ body.hide-log .game-aside {
    Colonne centrale (Top + Joueurs + Cour) | Colonne Maisons à droite | Log
    ========================================================================== */
 @media (orientation: landscape) and (max-height: 520px) {
-    /* 1. Grille principale : ligne joueurs agrandie, ligne cour compactée */
+    /* 1. Grille principale : haut compact, joueurs équilibrés, cour maîtrisée */
     .game-layout {
         display: grid;
         grid-template-columns: minmax(0, 1fr) 8.2rem 10.5rem;
-        grid-template-rows: auto minmax(7rem, auto) minmax(3.8rem, auto) !important;
+        grid-template-rows: auto minmax(0, auto) minmax(0, auto) !important;
         grid-template-areas:
             "top     houses aside"
             "players houses aside"
             "court   houses aside";
-        gap: 0.3rem;
-        padding: 0.15rem;
+        align-content: start !important;
+        gap: 0.25rem !important;
+        padding: 0.15rem !important;
         height: 100dvh;
         overflow: hidden;
     }
@@ -191,33 +192,64 @@ body.hide-log .game-aside {
 
     /* 2. En-tête et barre de statut */
     .game-top {
-        gap: 0.2rem !important;
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 0.1rem !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        min-height: 0 !important;
+        height: auto !important;
     }
 
     .game-header {
-        padding: 0.25rem 0.5rem !important;
+        padding: 0.15rem 0.4rem !important;
+        min-height: 0 !important;
+        height: auto !important;
+    }
+
+    .game-header button,
+    .game-header .header-actions button {
+        height: 1.45rem !important;
+        min-height: 0 !important;
+        padding: 0 0.4rem !important;
+        font-size: 0.65rem !important;
+        line-height: 1.1 !important;
     }
 
     #status-bar {
-        padding: 0.15rem 0.4rem !important;
+        padding: 0.12rem 0.35rem !important;
+        min-height: 0 !important;
+        height: auto !important;
+        font-size: 0.68rem !important;
+        line-height: 1.1 !important;
     }
 
-    /* 3. Zones joueurs agrandies (Nobles en ligne horizontale triée) */
+    /* 3. Zones joueurs (Nobles en ligne horizontale triée, sans contour excédentaire) */
     .players-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-        gap: 0.3rem !important;
+        gap: 0.25rem !important;
     }
 
     .player-card {
-        padding: 0.25rem 0.45rem !important;
-        gap: 0.3rem !important;
+        display: flex !important;
+        flex-direction: column !important;
         min-height: 6.8rem !important;
         max-height: none !important;
-        overflow: visible !important;
+        height: 100% !important;
+        padding: 0.25rem 0.4rem !important;
+        gap: 0.25rem !important;
+    }
+
+    .player-card button[role="tab"],
+    .player-card .tab-btn {
+        padding: 0.18rem 0.45rem !important;
+        font-size: 0.68rem !important;
+        line-height: 1.1 !important;
     }
 
     .player-tab-panel {
-        min-height: 4.5rem !important;
+        flex: 1 1 auto !important;
+        min-height: 4.4rem !important;
         max-height: none !important;
     }
 
@@ -229,12 +261,12 @@ body.hide-log .game-aside {
         align-items: center !important;
         overflow-x: auto !important;
         overflow-y: hidden !important;
-        max-height: 4.8rem !important;
-        padding-bottom: 0.15rem !important;
+        max-height: 4.2rem !important;
+        padding-bottom: 0.1rem !important;
         gap: 0 !important;
     }
 
-    /* Neutralise un éventuel regroupement vertical par couleur */
+    /* Neutralise le regroupement vertical par couleur et supprime les cadres/contours inutiles */
     #p1-nobles > div,
     #p2-nobles > div {
         display: flex !important;
@@ -326,24 +358,31 @@ body.hide-log .game-aside {
         padding: 0.1rem 0.22rem !important;
     }
 
-    /* 5. Cour rétrécie en hauteur pour laisser place aux joueurs */
+    /* 5. Cour ajustée sans bande vide en bas */
     .court-box {
-        padding: 0.2rem 0.4rem !important;
-        min-height: 3.8rem !important;
-        height: 100% !important;
+        display: block !important;
+        height: auto !important;
+        min-height: 0 !important;
+        margin-top: 0 !important;
+        margin-bottom: 0 !important;
     }
 
     #court-container {
-        min-height: 2.5rem !important;
-        height: 100% !important;
-        padding-top: 0.1rem !important;
-        padding-bottom: 0.1rem !important;
+        height: auto !important;
+        min-height: 0 !important;
+        margin-top: 0 !important;
+        margin-bottom: 0 !important;
+        display: flex !important;
+        align-items: flex-end !important;
+        padding-top: 0.75rem !important;
+        padding-bottom: 0.15rem !important;
     }
 
     #court-container .court-card {
-        width: 2.55rem !important;
-        height: 4.2rem !important;
-        margin-left: -0.65rem !important;
+        width: 2.8rem !important;
+        height: 4.6rem !important;
+        margin-left: -0.7rem !important;
+        margin-top: 0.15rem !important;
     }
 
     #court-container .court-card:first-child {
@@ -351,8 +390,8 @@ body.hide-log .game-aside {
     }
 
     body.hide-log #court-container .court-card {
-        width: 2.75rem !important;
-        height: 4.5rem !important;
+        width: 3.05rem !important;
+        height: 5rem !important;
         margin-left: -0.75rem !important;
     }
 
