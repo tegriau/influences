@@ -4112,3 +4112,22 @@ document.addEventListener('DOMContentLoaded', () => {
         setLogVisibility(true);
     }
 });
+
+function toggleFullscreen() {
+    const target = document.querySelector('.game-layout') || document.documentElement;
+
+    if (!document.fullscreenElement) {
+        if (target.requestFullscreen) {
+            target.requestFullscreen().catch(() => {});
+        }
+    } else if (document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+    }
+}
+
+document.addEventListener('fullscreenchange', () => {
+    const btn = document.getElementById('btn-fullscreen');
+    if (btn) {
+        btn.textContent = document.fullscreenElement ? '⛶ Quitter' : '⛶ Plein écran';
+    }
+});
