@@ -1,6 +1,17 @@
-/* Feuilles de styles personnalisées pour Influences */
+/* ==========================================================================
+   1. COMMUN (animations, scrollbar, états globaux)
+   ========================================================================== */
+html, body {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+}
 
-/* Animation de survol des cartes dans la rivière */
+.game-top     { grid-area: top; min-width: 0; }
+.players-grid { grid-area: players; min-width: 0; }
+.houses-aside { grid-area: houses; min-width: 0; }
+.court-box    { grid-area: court; min-width: 0; }
+.game-aside   { grid-area: aside; min-width: 0; }
+
 .court-card {
     transition: transform 0.2s ease, margin 0.2s ease, z-index 0.2s ease;
 }
@@ -10,7 +21,30 @@
     z-index: 30 !important;
 }
 
-/* Personnalisation de la barre de défillement des logs */
+.court-card.highlight-target {
+    border-color: #f59e0b !important;
+    box-shadow: 0 0 15px rgba(245, 158, 11, 0.4);
+    transform: translateY(-4px);
+}
+
+.court-card.highlight-target:hover {
+    filter: brightness(1.2);
+}
+
+.bound-marker {
+    animation: bounce-subtle 1.5s infinite alternate ease-in-out;
+}
+
+@keyframes bounce-subtle {
+    0% { transform: translateY(0); }
+    100% { transform: translateY(-4px); }
+}
+
+/* Masquer uniquement le journal, jamais la colonne des Maisons */
+body.hide-log .game-aside {
+    display: none !important;
+}
+
 #game-logs::-webkit-scrollbar {
     width: 6px;
 }
@@ -22,23 +56,402 @@
     border-radius: 3px;
 }
 
-/* Style des cartes et indicateurs */
-.bound-marker {
-    animation: bounce-subtle 1.5s infinite alternate ease-in-out;
+
+/* ==========================================================================
+   2. ORDINATEUR & GRANDS ÉCRANS
+   Maisons en ligne horizontale ENTRE les joueurs et la Cour, Log à droite
+   ========================================================================== */
+@media (min-width: 768px) and (min-height: 521px) {
+    .game-layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 18rem;
+        grid-template-rows: auto auto auto minmax(0, 1fr);
+        grid-template-areas:
+            "top     aside"
+            "players aside"
+            "houses  aside"
+            "court   aside";
+        gap: 0.75rem;
+        padding: 0.75rem;
+        min-height: 100dvh;
+    }
+
+    body.hide-log .game-layout {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas:
+            "top"
+            "players"
+            "houses"
+            "court";
+    }
+
+    .game-aside {
+        height: calc(100dvh - 1.5rem);
+        position: sticky;
+        top: 0.75rem;
+        border-radius: 0.75rem;
+        border: 1px solid #292524;
+    }
+
+    #houses-reference-container {
+        display: flex;
+        flex-direction: row;
+        flex-wrap: wrap;
+        justify-content: center;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .player-tabs {
+        display: none !important;
+    }
+
+    .player-tab-panel {
+        display: flex !important;
+    }
+
+    .player-tab-panel[data-panel="nobles"] {
+        flex-direction: column;
+    }
 }
 
-@keyframes bounce-subtle {
-    0% { transform: translateY(0); }
-    100% { transform: translateY(-4px); }
+
+/* ==========================================================================
+   3. SMARTPHONE EN PORTRAIT
+   ========================================================================== */
+@media (max-width: 767px) and (orientation: portrait) {
+    .game-layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto;
+        grid-template-areas:
+            "top"
+            "players"
+            "houses"
+            "court"
+            "aside";
+        gap: 0.5rem;
+        padding: 0.5rem;
+    }
+
+    .game-aside {
+        height: 10rem;
+        border-radius: 0.75rem;
+        border: 1px solid #292524;
+    }
+
+    .court-box {
+        min-height: 11rem !important;
+    }
+
+    #court-container {
+        min-height: 8.5rem !important;
+    }
+
+    #court-container .court-card {
+        width: 4rem !important;
+        height: 6.6rem !important;
+        margin-left: -0.95rem !important;
+        padding: 0.15rem !important;
+    }
+
+    #court-container .court-card:first-child {
+        margin-left: 0 !important;
+    }
 }
 
-/* Effet de surbrillance pour la pose des sections */
-.court-card.highlight-target {
-    border-color: #f59e0b !important;
-    box-shadow: 0 0 15px rgba(245, 158, 11, 0.4);
-    transform: translateY(-4px);
+
+/* ==========================================================================
+   4. SMARTPHONE EN PAYSAGE (hauteur <= 520px)
+   Colonne centrale (Top + Joueurs + Cour) | Colonne Maisons à droite | Log
+   ========================================================================== */
+@media (orientation: landscape) and (max-height: 520px) {
+    /* 1. Grille principale : ligne joueurs agrandie, ligne cour compactée */
+    .game-layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 8.2rem 10.5rem;
+        grid-template-rows: auto minmax(7rem, auto) minmax(3.8rem, auto) !important;
+        grid-template-areas:
+            "top     houses aside"
+            "players houses aside"
+            "court   houses aside";
+        gap: 0.3rem;
+        padding: 0.15rem;
+        height: 100dvh;
+        overflow: hidden;
+    }
+
+    body.hide-log .game-layout {
+        grid-template-columns: minmax(0, 1fr) 9rem;
+        grid-template-areas:
+            "top     houses"
+            "players houses"
+            "court   houses";
+    }
+
+    /* 2. En-tête et barre de statut */
+    .game-top {
+        gap: 0.2rem !important;
+    }
+
+    .game-header {
+        padding: 0.25rem 0.5rem !important;
+    }
+
+    #status-bar {
+        padding: 0.15rem 0.4rem !important;
+    }
+
+    /* 3. Zones joueurs agrandies (Nobles en ligne horizontale triée) */
+    .players-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 0.3rem !important;
+    }
+
+    .player-card {
+        padding: 0.25rem 0.45rem !important;
+        gap: 0.3rem !important;
+        min-height: 6.8rem !important;
+        max-height: none !important;
+        overflow: visible !important;
+    }
+
+    .player-tab-panel {
+        min-height: 4.5rem !important;
+        max-height: none !important;
+    }
+
+    #p1-nobles,
+    #p2-nobles {
+        display: flex !important;
+        flex-direction: row !important;
+        flex-wrap: nowrap !important;
+        align-items: center !important;
+        overflow-x: auto !important;
+        overflow-y: hidden !important;
+        max-height: 4.8rem !important;
+        padding-bottom: 0.15rem !important;
+        gap: 0 !important;
+    }
+
+    /* Neutralise un éventuel regroupement vertical par couleur */
+    #p1-nobles > div,
+    #p2-nobles > div {
+        display: flex !important;
+        flex-direction: row !important;
+        align-items: center !important;
+        gap: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        width: auto !important;
+        height: auto !important;
+        background: transparent !important;
+        border: none !important;
+        box-shadow: none !important;
+    }
+
+    #p1-nobles > div > *,
+    #p2-nobles > div > * {
+        width: 2.75rem !important;
+        height: 3.85rem !important;
+        min-width: 0 !important;
+        min-height: 0 !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        overflow: hidden !important;
+        flex-shrink: 0 !important;
+        background: transparent !important;
+        border: none !important;
+        box-shadow: none !important;
+    }
+
+    #p1-nobles > div > * + *,
+    #p2-nobles > div > * + * {
+        margin-left: -0.45rem !important;
+    }
+
+    #p1-nobles > div img,
+    #p2-nobles > div img {
+        width: 100% !important;
+        height: 100% !important;
+        object-fit: cover !important;
+        display: block !important;
+        margin: 0 !important;
+    }
+
+    #p1-nobles > *:not(:first-child),
+    #p2-nobles > *:not(:first-child) {
+        margin-left: -0.45rem !important;
+        margin-top: 0 !important;
+    }
+
+    /* 4. Colonne verticale des Maisons à droite (2 cartes par ligne) */
+    .houses-aside.houses-box {
+        height: 100% !important;
+        overflow-y: auto !important;
+        padding: 0.3rem 0.25rem !important;
+        display: flex !important;
+        flex-direction: column !important;
+    }
+
+    .houses-aside .houses-title {
+        font-size: 0.55rem !important;
+        text-align: center !important;
+        margin-bottom: 0.25rem !important;
+    }
+
+    #houses-reference-container {
+        display: flex !important;
+        flex-direction: row !important;
+        flex-wrap: wrap !important;
+        justify-content: center !important;
+        align-content: flex-start !important;
+        gap: 0.3rem !important;
+    }
+
+    #houses-reference-container .house-ref-img {
+        width: 3.35rem !important;
+        height: 4.65rem !important;
+        flex-shrink: 0 !important;
+    }
+
+    body.hide-log #houses-reference-container .house-ref-img {
+        width: 3.25rem !important;
+        height: 4.54rem !important;
+    }
+
+    .seal-badge {
+        top: 0.2rem !important;
+        font-size: 0.55rem !important;
+        padding: 0.1rem 0.22rem !important;
+    }
+
+    /* 5. Cour rétrécie en hauteur pour laisser place aux joueurs */
+    .court-box {
+        padding: 0.2rem 0.4rem !important;
+        min-height: 3.8rem !important;
+        height: 100% !important;
+    }
+
+    #court-container {
+        min-height: 2.5rem !important;
+        height: 100% !important;
+        padding-top: 0.1rem !important;
+        padding-bottom: 0.1rem !important;
+    }
+
+    #court-container .court-card {
+        width: 2.55rem !important;
+        height: 4.2rem !important;
+        margin-left: -0.65rem !important;
+    }
+
+    #court-container .court-card:first-child {
+        margin-left: 0 !important;
+    }
+
+    body.hide-log #court-container .court-card {
+        width: 2.75rem !important;
+        height: 4.5rem !important;
+        margin-left: -0.75rem !important;
+    }
+
+    body.hide-log #court-container .court-card:first-child {
+        margin-left: 0 !important;
+    }
+
+    /* 6. Journal latéral tout à droite */
+    .game-aside {
+        height: 100% !important;
+        min-height: 0 !important;
+        padding: 0.35rem !important;
+        border-radius: 0.75rem;
+        border: 1px solid #292524 !important;
+    }
 }
 
-.court-card.highlight-target:hover {
-    filter: brightness(1.2);
+
+/* ==========================================================================
+   5. MODE "TOUT VOIR" (uniquement sur smartphone)
+   ========================================================================== */
+@media (max-width: 767px) and (orientation: portrait),
+       (orientation: landscape) and (max-height: 520px) {
+    body.zoom-overview .players-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 0.25rem !important;
+    }
+
+    body.zoom-overview #houses-reference-container .house-ref-img {
+        width: 2.2rem !important;
+        height: 3.05rem !important;
+    }
+
+    body.zoom-overview #court-container {
+        justify-content: center !important;
+        min-height: 5.5rem !important;
+    }
+
+    body.zoom-overview #court-container .court-card {
+        width: 2.4rem !important;
+        height: 4rem !important;
+        margin-left: -0.85rem !important;
+        padding: 0.1rem !important;
+    }
+
+    body.zoom-overview #court-container .court-card:first-child {
+        margin-left: 0 !important;
+    }
+
+    .player-card {
+        flex-direction: column !important;
+        justify-content: flex-start !important;
+    }
+
+    .player-tabs {
+        display: flex !important;
+        width: 100%;
+    }
+
+    .player-tab-btn {
+        background-color: #1c1917;
+        color: #a8a29e;
+        border: 1px solid #292524;
+        transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .player-card[data-player="1"] .player-tab-btn.is-active {
+        background-color: #d97706;
+        color: #0c0a09;
+        border-color: #f59e0b;
+    }
+
+    .player-card[data-player="2"] .player-tab-btn.is-active {
+        background-color: #2563eb;
+        color: #ffffff;
+        border-color: #3b82f6;
+    }
+
+    /* Masquer les titres colonnes desktop et les panneaux inactifs */
+    .desktop-panel-title {
+        display: none !important;
+    }
+
+    .player-tab-panel {
+        display: none !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        min-height: 4.5rem;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .player-card[data-active-tab="nobles"] .player-tab-panel[data-panel="nobles"],
+    .player-card[data-active-tab="mercenary"] .player-tab-panel[data-panel="mercenary"],
+    .player-card[data-active-tab="discard"] .player-tab-panel[data-panel="discard"] {
+        display: flex !important;
+    }
+
+    .player-card[data-active-tab="nobles"] .player-tab-panel[data-panel="nobles"] {
+        justify-content: flex-start;
+    }
 }

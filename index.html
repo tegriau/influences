@@ -2,128 +2,178 @@
 <html lang="fr">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Influences</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="style.css">
 </head>
-<body class="bg-stone-900 text-stone-100 min-h-screen flex flex-col lg:flex-row overflow-x-hidden">
+<body class="bg-stone-900 text-stone-100 min-h-dvh overflow-x-hidden select-none">
 
-    <!-- Zone de jeu principale (identique à l'origine) -->
-    <div class="flex-1 flex flex-col p-4 w-full space-y-4">
-        
-        <!-- En-tête -->
-        <header class="flex justify-between items-center bg-stone-950 p-4 rounded-xl border border-stone-800 shadow">
-            <div>
-                <h1 class="text-base font-bold text-amber-400">Influences</h1>
-                <div class="text-xs text-stone-400">Tour <span id="turn-display">1</span> / 7</div>
-            </div>
-            <div class="flex space-x-6 text-sm">
-                <div>Joueur 1 : <span id="p1-score" class="font-black text-amber-400">0</span> pts</div>
-                <div>IA : <span id="p2-score" class="font-black text-blue-400">0</span> pts</div>
-            </div>
-            <div class="flex space-x-2">
-                <button onclick="exportDataToJson()" class="px-3 py-1.5 bg-emerald-700 hover:bg-emerald-600 text-white rounded text-xs font-bold shadow">
-                    📥 JSON
-                </button>
-                <button onclick="toggleRulesModal()" class="px-3 py-1.5 bg-stone-800 hover:bg-stone-700 rounded text-xs font-bold">
-                    Règles
-                </button>
-            </div>
-        </header>
+    <!-- Indication douce si l'écran est en mode portrait -->
+    <div id="portrait-tip" class="hidden portrait:flex md:portrait:hidden fixed top-2 left-1/2 -translate-x-1/2 z-40 bg-amber-500 text-stone-950 px-3 py-1.5 rounded-full text-[11px] font-bold shadow-lg items-center gap-2">
+        <span>↻ Tournez votre téléphone en paysage pour un meilleur affichage</span>
+    </div>
 
-        <!-- Barre de statut -->
-        <div id="status-bar" class="text-xs bg-stone-800/80 p-2 rounded text-center text-stone-200 font-medium"></div>
-        <div id="game-action-bar" class="hidden bg-stone-950 border border-stone-800 p-3 rounded-xl flex items-center justify-between text-xs"></div>
+    <div class="game-layout">
+        <!-- 1. En-tête + Barre de statut -->
+        <div class="game-top flex flex-col gap-2">
+            <header class="game-header flex flex-wrap justify-between items-center gap-2 bg-stone-950 p-2.5 md:p-4 rounded-xl border border-stone-800 shadow">
+                <div class="flex items-center gap-3">
+                    <h1 class="text-sm md:text-base font-bold text-amber-400">Influences</h1>
+                    <div class="text-xs text-stone-400">Tour <span id="turn-display">1</span> / 7</div>
+                </div>
+                <div class="flex space-x-4 md:space-x-6 text-xs md:text-sm">
+                    <div>Joueur 1 : <span id="p1-score" class="font-black text-amber-400">0</span> pts</div>
+                    <div>IA : <span id="p2-score" class="font-black text-blue-400">0</span> pts</div>
+                </div>
+                <div class="flex flex-wrap gap-1.5 md:space-x-2
+                    <button onclick="exportDataToJson()" class="px-2.5 py-1.5 min-h-[36px] bg-emerald-700 active:bg-emerald-500 hover:bg-emerald-600 text-white rounded text-xs font-bold shadow">
+                        📥 JSON
+                    </button>
+                    <button onclick="toggleRulesModal()" class="px-2.5 py-1.5 min-h-[36px] bg-stone-800 active:bg-stone-600 hover:bg-stone-700 rounded text-xs font-bold">
+                        Règles
+                    </button>
+                    <button
+                        id="btn-toggle-log"
+                        type="button"
+                        onclick="setLogVisibility(!document.body.classList.contains('hide-log'))"
+                        class="px-2.5 py-1.5 min-h-[36px] bg-stone-800 active:bg-stone-600 hover:bg-stone-700 text-stone-200 rounded text-xs font-bold shadow"
+                    >
+                        📜 Masquer Log
+                    </button>
+                </div>
+            </header>
 
-        <!-- Plateaux des joueurs -->
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <!-- Barre de statut -->
+            <div id="status-bar" class="text-xs bg-stone-800/80 px-2.5 py-1.5 md:p-2 rounded text-center text-stone-200 font-medium"></div>
+            <div id="game-action-bar" class="hidden bg-stone-950 border border-stone-800 p-2.5 md:p-3 rounded-xl flex items-center justify-between gap-2 text-xs"></div>
+        </div>
+
+        <!-- 2. Plateaux des joueurs -->
+        <div class="players-grid grid grid-cols-1 md:grid-cols-2 gap-2.5 md:gap-4">
             <!-- Joueur 1 -->
-            <div class="bg-stone-950 p-3 rounded-xl border border-stone-800 shadow flex items-stretch justify-between gap-3">
-                <!-- Nobles -->
-                <div class="flex-1 min-w-0">
-                    <div class="text-xs font-bold text-amber-400 mb-2">Joueur 1 (Vos Nobles)</div>
+            <div class="player-card bg-stone-950 p-2.5 md:p-3 rounded-xl border border-stone-800 shadow flex flex-col md:flex-row md:items-stretch md:justify-between gap-2 md:gap-3" data-player="1" data-active-tab="nobles">
+                <!-- Barre d'onglets (visible uniquement sur smartphone) -->
+                <div class="player-tabs flex items-center gap-1 border-b border-stone-800 pb-1.5">
+                    <button type="button" onclick="switchPlayerTab(1, 'nobles')" data-tab="nobles" class="player-tab-btn is-active flex-1 py-1 px-1.5 rounded text-[10px] font-bold truncate">
+                        Vos Nobles
+                    </button>
+                    <button type="button" onclick="switchPlayerTab(1, 'mercenary')" data-tab="mercenary" class="player-tab-btn flex-1 py-1 px-1.5 rounded text-[10px] font-bold truncate">
+                        Mercenaire
+                    </button>
+                    <button type="button" onclick="switchPlayerTab(1, 'discard')" data-tab="discard" class="player-tab-btn flex-1 py-1 px-1.5 rounded text-[10px] font-bold truncate">
+                        Défausse (<span id="p1-discard-count">0</span>)
+                    </button>
+                </div>
+
+                <!-- Panneau 1 : Nobles -->
+                <div class="player-tab-panel flex-1 min-w-0" data-panel="nobles">
+                    <div class="desktop-panel-title text-[11px] md:text-xs font-bold text-amber-400 mb-1.5 md:mb-2 truncate">Joueur 1 (Vos Nobles)</div>
                     <div id="p1-nobles" class="flex flex-row space-x-1 overflow-x-auto pb-1"></div>
                 </div>
 
-                <!-- Colonne Mercenaire -->
-                <div class="flex-shrink-0 flex flex-col items-center justify-between border-l border-stone-800 pl-3 min-w-[5.5rem]">
-                    <span class="text-[10px] uppercase tracking-wider font-semibold text-amber-300/90 mb-1">Mercenaire</span>
+                <!-- Panneau 2 : Mercenaire -->
+                <div class="player-tab-panel flex-shrink-0 flex flex-col items-center justify-between md:border-l md:border-stone-800 md:pl-3 min-w-[4.5rem] md:min-w-[5.5rem]" data-panel="mercenary">
+                    <span class="desktop-panel-title text-[10px] uppercase tracking-wider font-semibold text-amber-300/90 mb-1">Mercenaire</span>
                     <div id="p1-mercenary-slot" class="flex items-center justify-center my-auto"></div>
                 </div>
 
-                <!-- Colonne Défausse personnelle (toujours visible) -->
-                <div class="flex-shrink-0 flex flex-col items-center justify-between border-l border-stone-800 pl-3 max-w-[13rem]">
-                    <span class="text-[10px] uppercase tracking-wider font-semibold text-stone-400 mb-1">
-                        Défausse (<span id="p1-discard-count">0</span>)
+                <!-- Panneau 3 : Défausse personnelle -->
+                <div class="player-tab-panel flex-shrink-0 flex flex-col items-center justify-between md:border-l md:border-stone-800 md:pl-3 md:max-w-[13rem]" data-panel="discard">
+                    <span class="desktop-panel-title text-[10px] uppercase tracking-wider font-semibold text-stone-400 mb-1">
+                        Défausse (<span class="desktop-discard-count">0</span>)
                     </span>
                     <div id="p1-discard-slot" class="flex flex-row items-center overflow-x-auto max-w-full py-1 my-auto"></div>
                 </div>
             </div>
 
             <!-- IA (Bot) -->
-            <div class="bg-stone-950 p-3 rounded-xl border border-stone-800 shadow flex items-stretch justify-between gap-3">
-                <!-- Nobles -->
-                <div class="flex-1 min-w-0">
-                    <div class="text-xs font-bold text-blue-400 mb-2">IA (Bot)</div>
+            <div class="player-card bg-stone-950 p-2.5 md:p-3 rounded-xl border border-stone-800 shadow flex flex-col md:flex-row md:items-stretch md:justify-between gap-2 md:gap-3" data-player="2" data-active-tab="nobles">
+                <!-- Barre d'onglets (visible uniquement sur smartphone) -->
+                <div class="player-tabs flex items-center gap-1 border-b border-stone-800 pb-1.5">
+                    <button type="button" onclick="switchPlayerTab(2, 'nobles')" data-tab="nobles" class="player-tab-btn is-active flex-1 py-1 px-1.5 rounded text-[10px] font-bold truncate">
+                        IA (Nobles)
+                    </button>
+                    <button type="button" onclick="switchPlayerTab(2, 'mercenary')" data-tab="mercenary" class="player-tab-btn flex-1 py-1 px-1.5 rounded text-[10px] font-bold truncate">
+                        Mercenaire
+                    </button>
+                    <button type="button" onclick="switchPlayerTab(2, 'discard')" data-tab="discard" class="player-tab-btn flex-1 py-1 px-1.5 rounded text-[10px] font-bold truncate">
+                        Défausse (<span id="p2-discard-count">0</span>)
+                    </button>
+                </div>
+
+                <!-- Panneau 1 : Nobles -->
+                <div class="player-tab-panel flex-1 min-w-0" data-panel="nobles">
+                    <div class="desktop-panel-title text-[11px] md:text-xs font-bold text-blue-400 mb-1.5 md:mb-2 truncate">IA (Bot)</div>
                     <div id="p2-nobles" class="flex flex-row space-x-1 overflow-x-auto pb-1"></div>
                 </div>
 
-                <!-- Colonne Mercenaire -->
-                <div class="flex-shrink-0 flex flex-col items-center justify-between border-l border-stone-800 pl-3 min-w-[5.5rem]">
-                    <span class="text-[10px] uppercase tracking-wider font-semibold text-blue-300/90 mb-1">Mercenaire</span>
+                <!-- Panneau 2 : Mercenaire -->
+                <div class="player-tab-panel flex-shrink-0 flex flex-col items-center justify-between md:border-l md:border-stone-800 md:pl-3 min-w-[4.5rem] md:min-w-[5.5rem]" data-panel="mercenary">
+                    <span class="desktop-panel-title text-[10px] uppercase tracking-wider font-semibold text-blue-300/90 mb-1">Mercenaire</span>
                     <div id="p2-mercenary-slot" class="flex items-center justify-center my-auto"></div>
                 </div>
 
-                <!-- Colonne Défausse personnelle (toujours visible) -->
-                <div class="flex-shrink-0 flex flex-col items-center justify-between border-l border-stone-800 pl-3 max-w-[13rem]">
-                    <span class="text-[10px] uppercase tracking-wider font-semibold text-stone-400 mb-1">
-                        Défausse (<span id="p2-discard-count">0</span>)
+                <!-- Panneau 3 : Défausse personnelle -->
+                <div class="player-tab-panel flex-shrink-0 flex flex-col items-center justify-between md:border-l md:border-stone-800 md:pl-3 md:max-w-[13rem]" data-panel="discard">
+                    <span class="desktop-panel-title text-[10px] uppercase tracking-wider font-semibold text-stone-400 mb-1">
+                        Défausse (<span class="desktop-discard-count">0</span>)
                     </span>
                     <div id="p2-discard-slot" class="flex flex-row items-center overflow-x-auto max-w-full py-1 my-auto"></div>
                 </div>
             </div>
         </div>
 
-        <!-- Référence des Maisons -->
-        <div class="bg-stone-950 p-4 rounded-xl border border-stone-800 shadow">
-            <div class="text-xs font-bold text-stone-400 mb-2 uppercase tracking-wider">Les Maisons & Pouvoirs</div>
-            <div id="houses-reference-container" class="flex flex-wrap gap-2 justify-center"></div>
-        </div>
+        <!-- 3. Les Maisons (entre les joueurs et la Cour sur ordi, colonne à droite en smartphone paysage) -->
+        <aside class="houses-aside houses-box bg-stone-950 p-2.5 md:p-3 rounded-xl border border-stone-800 shadow">
+            <div class="houses-title text-[10px] md:text-xs font-bold text-stone-400 mb-1.5 uppercase tracking-wider">Les Maisons & Pouvoirs</div>
+            <div id="houses-reference-container" class="flex flex-wrap gap-1.5 md:gap-2 justify-center items-center"></div>
+        </aside>
 
-        <!-- Cour centrale -->
-        <div class="bg-stone-950 p-4 rounded-xl border border-stone-800 shadow flex flex-col justify-center min-h-[15rem] md:min-h-[17rem]">
-            <div id="circle-info" class="text-xs text-stone-400 mb-2 font-medium"></div>
-            <div id="court-container" class="flex flex-row flex-nowrap justify-start items-center min-h-[12.5rem] py-4 overflow-x-auto overflow-y-visible px-4"></div>
-        </div>
+        <!-- 4. La Cour centrale -->
+        <section class="court-box bg-stone-950 p-2.5 md:p-4 rounded-xl border border-stone-800 shadow flex flex-col justify-center min-h-[11rem] md:min-h-[17rem]">
+            <div id="circle-info" class="text-[11px] md:text-xs text-stone-400 mb-1.5 md:mb-2 font-medium"></div>
+            <div id="court-container" class="flex flex-row flex-nowrap justify-start items-center min-h-[9rem] md:min-h-[12.5rem] py-2 md:py-4 overflow-x-auto overflow-y-visible px-2 md:px-4"></div>
+        </section>
+
+        <!-- 5. Journal de partie -->
+        <aside class="game-aside bg-stone-950 border-t md:border-t-0 md:border-l border-stone-800 p-3 md:p-4 flex flex-col">
+            <h2 class="text-[11px] md:text-xs font-bold uppercase tracking-wider text-stone-400 mb-2">Journal de partie</h2>
+            <div id="game-logs" class="flex-1 overflow-y-auto text-xs font-mono space-y-1 text-stone-300 pr-1"></div>
+        </aside>
     </div>
 
-    <!-- Journal de partie fixe à droite -->
-    <aside class="w-full lg:w-80 bg-stone-950 border-t lg:border-t-0 lg:border-l border-stone-800 p-4 flex flex-col h-64 lg:h-screen">
-        <h2 class="text-xs font-bold uppercase tracking-wider text-stone-400 mb-2">Journal de partie</h2>
-        <div id="game-logs" class="flex-1 overflow-y-auto text-xs font-mono space-y-1 text-stone-300 pr-1"></div>
-    </aside>
-
     <!-- Modale direction section -->
-    <div id="section-direction-modal" class="hidden fixed inset-0 bg-black/80 flex items-center justify-center z-50">
-        <div class="bg-stone-900 border border-stone-700 p-6 rounded-xl max-w-sm text-center space-y-4 shadow-2xl">
+    <div id="section-direction-modal" class="hidden fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4">
+        <div class="bg-stone-900 border border-stone-700 p-5 md:p-6 rounded-xl max-w-sm w-full text-center space-y-4 shadow-2xl">
             <h3 class="text-sm font-bold text-amber-400">Direction de la Section</h3>
             <p class="text-xs text-stone-300">Dans quelle direction souhaitez-vous appliquer la section ?</p>
             <div class="flex justify-center space-x-3">
-                <button onclick="confirmSectionDirection(-1)" class="px-4 py-2 bg-stone-800 hover:bg-stone-700 text-xs font-bold rounded">◄ GAUCHE</button>
-                <button onclick="confirmSectionDirection(1)" class="px-4 py-2 bg-amber-600 hover:bg-amber-500 text-stone-950 text-xs font-bold rounded">DROITE ►</button>
+                <button onclick="confirmSectionDirection(-1)" class="px-4 py-2.5 min-h-[44px] bg-stone-800 active:bg-stone-600 hover:bg-stone-700 text-xs font-bold rounded">◄ GAUCHE</button>
+                <button onclick="confirmSectionDirection(1)" class="px-4 py-2.5 min-h-[44px] bg-amber-600 active:bg-amber-400 hover:bg-amber-500 text-stone-950 text-xs font-bold rounded">DROITE ►</button>
             </div>
         </div>
     </div>
 
     <!-- Modale règles -->
-    <div id="rules-modal" class="hidden fixed inset-0 bg-black/80 flex items-center justify-center z-50">
-        <div class="bg-stone-900 border border-stone-700 p-6 rounded-xl max-w-md space-y-4">
+    <div id="rules-modal" class="hidden fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4">
+        <div class="bg-stone-900 border border-stone-700 p-5 md:p-6 rounded-xl max-w-md w-full space-y-4">
             <h3 class="text-sm font-bold text-amber-400">Règles du jeu</h3>
             <p class="text-xs text-stone-300 leading-relaxed">Posez deux sections pour délimiter un cercle de cartes, puis prenez une carte à tour de rôle en appliquant les pouvoirs de maison. Le score s'obtient en multipliant l'influence par le nombre de cartes de la même couleur.</p>
-            <button onclick="toggleRulesModal()" class="w-full py-2 bg-stone-800 hover:bg-stone-700 text-xs font-bold rounded">Fermer</button>
+            <button onclick="toggleRulesModal()" class="w-full py-2.5 min-h-[44px] bg-stone-800 active:bg-stone-600 hover:bg-stone-700 text-xs font-bold rounded">Fermer</button>
         </div>
     </div>
 
+    <!-- Modale aperçu carte Maison -->
+    <div id="house-preview-modal" onclick="closeHousePreview(event)" class="hidden fixed inset-0 bg-black/85 flex items-center justify-center z-50 p-4">
+        <div onclick="event.stopPropagation()" class="relative bg-stone-900 border border-stone-700 p-4 md:p-5 rounded-2xl max-w-xs sm:max-w-sm w-full flex flex-col items-center gap-3 shadow-2xl">
+            <button type="button" onclick="closeHousePreview()" class="self-end px-2.5 py-1 bg-stone-800 hover:bg-stone-700 text-stone-200 rounded text-xs font-bold">
+                ✕ Fermer
+            </button>
+            <img id="house-preview-img" src="" alt="" class="w-48 sm:w-56 h-auto rounded-xl border border-stone-600 shadow-lg object-contain">
+            <div id="house-preview-seals" class="flex items-center justify-center gap-3 text-xs font-bold"></div>
+        </div>
+    </div>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="script.js"></script>
 </body>

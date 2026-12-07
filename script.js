@@ -38,6 +38,26 @@ const HOUSES = {
     r: { name: "Loups Rouges", color: "bg-rose-900 text-white border-rose-700", power: "Retournement fin de partie." },
     b: { name: "Ondes Bleues", color: "bg-blue-800 text-white border-blue-600", power: "Majorité pour récupérer Cour." }
 };
+const COLOR_ORDER = ['y', 'g', 'n', 's', 'r', 'b', 'm'];
+
+// Helper tactile : attache un gestionnaire pointerdown réactif (avec fallback clic clavier/souris)
+function bindTapAction(el, handler) {
+    if (!el || typeof handler !== 'function') return;
+    let triggered = false;
+    const run = (e) => {
+        if (e && e.cancelable && e.type === 'pointerdown') {
+            e.preventDefault();
+        }
+        if (triggered) return;
+        triggered = true;
+        setTimeout(() => { triggered = false; }, 120);
+        handler(e);
+    };
+    el.addEventListener('pointerdown', run, { passive: false });
+    el.addEventListener('click', (e) => {
+        if (e.detail === 0) run(e);
+    });
+}
 
 // --- 1B. COUCHE RÉSEAU 1 VS 1 EN LIGNE (SUPABASE REALTIME) ---
 function initSupabaseClient(url, anonKey) {
@@ -240,7 +260,6 @@ function applyRemoteGameState(payload) {
     }
 }
 
-// Côté Hôte (Joueur 1) lorsque le Joueur 2 signale son arrivée :
 function handlePlayerJoinedOnHost() {
     if (!onlineSession.enabled || !onlineSession.isHost) return;
     if (typeof startFreshGame === "function") {
@@ -270,35 +289,35 @@ function openGameSetupModal(onStartGame) {
 
     const modal = document.createElement('div');
     modal.id = 'game-setup-modal';
-    modal.className = 'fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4';
+    modal.className = 'fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-2.5 md:p-4';
 
     modal.innerHTML = `
-        <div class="w-full max-w-md rounded-2xl border border-stone-700 bg-stone-900 p-6 text-stone-100 shadow-2xl space-y-5 max-h-[92vh] overflow-y-auto">
-            <h2 class="text-xl font-bold text-amber-400 text-center">Configuration de la partie</h2>
+        <div class="w-full max-w-md rounded-2xl border border-stone-700 bg-stone-900 p-4 md:p-6 text-stone-100 shadow-2xl space-y-3.5 md:space-y-5 max-h-[92dvh] overflow-y-auto">
+            <h2 class="text-lg md:text-xl font-bold text-amber-400 text-center">Configuration de la partie</h2>
 
             <!-- Choix du mode -->
-            <div class="space-y-2">
+            <div class="space-y-1.5 md:space-y-2">
                 <label class="block text-xs font-semibold uppercase tracking-wider text-stone-400">Mode de jeu</label>
                 <div class="grid grid-cols-2 gap-2" id="mode-selector">
-                    <button type="button" data-mode="pve" class="mode-btn py-2.5 px-2 rounded-xl border border-amber-500 bg-amber-500/20 text-amber-300 text-xs font-bold cursor-pointer transition">
+                    <button type="button" data-mode="pve" class="mode-btn min-h-[42px] py-2 px-2 rounded-xl border border-amber-500 bg-amber-500/20 text-amber-300 text-xs font-bold cursor-pointer transition">
                         Joueur vs IA
                     </button>
-                    <button type="button" data-mode="pvp" class="mode-btn py-2.5 px-2 rounded-xl border border-stone-700 bg-stone-800 text-stone-300 text-xs font-bold cursor-pointer transition hover:border-stone-500">
+                    <button type="button" data-mode="pvp" class="mode-btn min-h-[42px] py-2 px-2 rounded-xl border border-stone-700 bg-stone-800 text-stone-300 text-xs font-bold cursor-pointer transition hover:border-stone-500">
                         1v1 Local (Écran)
                     </button>
-                    <button type="button" data-mode="eve" class="mode-btn py-2.5 px-2 rounded-xl border border-stone-700 bg-stone-800 text-stone-300 text-xs font-bold cursor-pointer transition hover:border-stone-500">
+                    <button type="button" data-mode="eve" class="mode-btn min-h-[42px] py-2 px-2 rounded-xl border border-stone-700 bg-stone-800 text-stone-300 text-xs font-bold cursor-pointer transition hover:border-stone-500">
                         IA vs IA
                     </button>
-                    <button type="button" data-mode="online" class="mode-btn py-2.5 px-2 rounded-xl border border-stone-700 bg-stone-800 text-stone-300 text-xs font-bold cursor-pointer transition hover:border-stone-500">
+                    <button type="button" data-mode="online" class="mode-btn min-h-[42px] py-2 px-2 rounded-xl border border-stone-700 bg-stone-800 text-stone-300 text-xs font-bold cursor-pointer transition hover:border-stone-500">
                         1v1 En ligne
                     </button>
                 </div>
             </div>
 
             <!-- Difficulté IA 1 (visible uniquement en IA vs IA) -->
-            <div id="ai1-level-group" class="space-y-2 hidden">
+            <div id="ai1-level-group" class="space-y-1.5 hidden">
                 <label class="block text-xs font-semibold uppercase tracking-wider text-stone-400">Niveau IA (Joueur 1)</label>
-                <select id="ai1-level-select" class="w-full rounded-xl border border-stone-700 bg-stone-800 px-3 py-2 text-sm text-stone-100 focus:border-amber-500 focus:outline-none">
+                <select id="ai1-level-select" class="w-full min-h-[40px] rounded-xl border border-stone-700 bg-stone-800 px-3 py-2 text-sm text-stone-100 focus:border-amber-500 focus:outline-none">
                     <option value="beginner">Débutant (20 rollouts)</option>
                     <option value="intermediate" selected>Intermédiaire (70 rollouts)</option>
                     <option value="expert">Expert (150 rollouts)</option>
@@ -306,9 +325,9 @@ function openGameSetupModal(onStartGame) {
             </div>
 
             <!-- Difficulté IA 2 (visible en Joueur vs IA et IA vs IA) -->
-            <div id="ai2-level-group" class="space-y-2">
+            <div id="ai2-level-group" class="space-y-1.5">
                 <label id="ai2-level-label" class="block text-xs font-semibold uppercase tracking-wider text-stone-400">Niveau de l'IA</label>
-                <select id="ai2-level-select" class="w-full rounded-xl border border-stone-700 bg-stone-800 px-3 py-2 text-sm text-stone-100 focus:border-amber-500 focus:outline-none">
+                <select id="ai2-level-select" class="w-full min-h-[40px] rounded-xl border border-stone-700 bg-stone-800 px-3 py-2 text-sm text-stone-100 focus:border-amber-500 focus:outline-none">
                     <option value="beginner">Débutant (20 rollouts)</option>
                     <option value="intermediate" selected>Intermédiaire (70 rollouts)</option>
                     <option value="expert">Expert (150 rollouts)</option>
@@ -316,26 +335,26 @@ function openGameSetupModal(onStartGame) {
             </div>
 
             <!-- Options 1v1 En ligne (Supabase Realtime) -->
-            <div id="online-room-group" class="space-y-3 hidden rounded-xl border border-stone-700 bg-stone-950/60 p-3.5 text-xs">
+            <div id="online-room-group" class="space-y-2.5 hidden rounded-xl border border-stone-700 bg-stone-950/60 p-3 text-xs">
                 <div class="font-bold text-sky-400 uppercase tracking-wider">Salon 1v1 à distance (Supabase)</div>
                 <input id="sb-url-input" type="text" placeholder="Supabase Project URL (https://xxx.supabase.co)" value="${ONLINE_CONFIG.supabaseUrl}"
-                    class="w-full rounded-lg border border-stone-700 bg-stone-800 px-2.5 py-2 text-stone-100 focus:border-sky-400 focus:outline-none">
+                    class="w-full min-h-[38px] rounded-lg border border-stone-700 bg-stone-800 px-2.5 py-1.5 text-stone-100 focus:border-sky-400 focus:outline-none">
                 <input id="sb-key-input" type="password" placeholder="Supabase Publishable / Anon Key" value="${ONLINE_CONFIG.supabaseAnonKey}"
-                    class="w-full rounded-lg border border-stone-700 bg-stone-800 px-2.5 py-2 text-stone-100 focus:border-sky-400 focus:outline-none">
+                    class="w-full min-h-[38px] rounded-lg border border-stone-700 bg-stone-800 px-2.5 py-1.5 text-stone-100 focus:border-sky-400 focus:outline-none">
 
                 <div class="flex gap-2">
                     <input id="room-code-input" type="text" maxlength="8" placeholder="CODE SALON" value="${onlineSession.roomCode || generateRoomCode()}"
-                        class="flex-1 rounded-lg border border-stone-700 bg-stone-800 px-2.5 py-2 font-mono uppercase text-amber-300 focus:border-sky-400 focus:outline-none">
-                    <button type="button" id="btn-gen-room" class="px-3 py-2 rounded-lg bg-stone-800 hover:bg-stone-700 border border-stone-600 text-stone-200 font-semibold cursor-pointer">
+                        class="flex-1 min-h-[38px] rounded-lg border border-stone-700 bg-stone-800 px-2.5 py-1.5 font-mono uppercase text-amber-300 focus:border-sky-400 focus:outline-none">
+                    <button type="button" id="btn-gen-room" class="min-h-[38px] px-3 py-1.5 rounded-lg bg-stone-800 hover:bg-stone-700 border border-stone-600 text-stone-200 font-semibold cursor-pointer">
                         Nouveau
                     </button>
                 </div>
 
                 <div class="grid grid-cols-2 gap-2">
-                    <button type="button" id="btn-host-room" class="py-2 px-3 rounded-lg bg-sky-700 hover:bg-sky-600 text-white font-bold cursor-pointer transition">
+                    <button type="button" id="btn-host-room" class="min-h-[40px] py-2 px-3 rounded-lg bg-sky-700 hover:bg-sky-600 text-white font-bold cursor-pointer transition">
                         Créer (Joueur 1)
                     </button>
-                    <button type="button" id="btn-join-room" class="py-2 px-3 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white font-bold cursor-pointer transition">
+                    <button type="button" id="btn-join-room" class="min-h-[40px] py-2 px-3 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white font-bold cursor-pointer transition">
                         Rejoindre (Joueur 2)
                     </button>
                 </div>
@@ -343,7 +362,7 @@ function openGameSetupModal(onStartGame) {
                 <div id="online-lobby-status" class="text-stone-300 min-h-[1rem]"></div>
             </div>
 
-            <button type="button" id="start-configured-game-btn" class="w-full py-3 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-sm shadow-lg cursor-pointer transition">
+            <button type="button" id="start-configured-game-btn" class="w-full min-h-[44px] py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-sm shadow-lg cursor-pointer transition">
                 Lancer la partie
             </button>
         </div>
@@ -364,8 +383,8 @@ function openGameSetupModal(onStartGame) {
         modeButtons.forEach(btn => {
             const active = btn.dataset.mode === selectedMode;
             btn.className = active
-                ? 'mode-btn py-2.5 px-2 rounded-xl border border-amber-500 bg-amber-500/20 text-amber-300 text-xs font-bold cursor-pointer transition'
-                : 'mode-btn py-2.5 px-2 rounded-xl border border-stone-700 bg-stone-800 text-stone-300 text-xs font-bold cursor-pointer transition hover:border-stone-500';
+                ? 'mode-btn min-h-[42px] py-2 px-2 rounded-xl border border-amber-500 bg-amber-500/20 text-amber-300 text-xs font-bold cursor-pointer transition'
+                : 'mode-btn min-h-[42px] py-2 px-2 rounded-xl border border-stone-700 bg-stone-800 text-stone-300 text-xs font-bold cursor-pointer transition hover:border-stone-500';
         });
 
         const isOnline = selectedMode === 'online';
@@ -514,8 +533,6 @@ function transitionTurn(nextPhase, nextPlayerNum) {
 function startFreshGame(modeOverride = null, aiDiffOverride = null) {
     const resolvedMode = modeOverride || state?.gameMode || currentGameMode || 'pve';
 
-    // En mode 1v1 en ligne, seul l'hôte (Joueur 1) a le droit de générer une nouvelle partie.
-    // L'invité (Joueur 2) attend la réception de l'état initial via sync_state (GAME_START).
     if (resolvedMode === 'online' && onlineSession?.enabled && (onlineSession?.myPlayerNum !== 1 && !onlineSession?.isHost)) {
         console.log("[ONLINE] startFreshGame ignoré côté invité (en attente de l'hôte).");
         return;
@@ -858,7 +875,7 @@ function applyPlayerBlackPower(playerNum, player, onComplete) {
     const validIds = (player.nobles || []).map(n => n.id);
     enableDirectCardTargetSelection(
         'n_power',
-        'Corbeaux Noirs : Cliquez sur un de vos nobles à retourner (ou cliquez sur Terminer pour passer) :',
+        'Corbeaux Noirs : Touchez un de vos nobles à retourner (ou Terminer pour passer) :',
         (target) => {
             if (target) {
                 target.currentFace = target.currentFace === target.faceA ? target.faceB : target.faceA;
@@ -882,7 +899,7 @@ function applyPlayerGreenPower(playerNum, player, targets, onComplete) {
     const validIds = targets.map(n => n.id);
     enableDirectCardTargetSelection(
         'g_power',
-        'Chênes Verts : Cliquez sur un noble hors vert pour +1 influence (ou Terminer) :',
+        'Chênes Verts : Touchez un noble hors vert pour +1 influence (ou Terminer) :',
         (target) => {
             if (target && target.currentFace !== 'g') {
                 target.influence = Math.min(4, (target.influence || 1) + 1);
@@ -922,7 +939,7 @@ function applyPlayerYellowPower(playerNum, player, card, influence, targets, onC
 
     enableDirectCardTargetSelection(
         'y_power',
-        `Lions d'Or : Cliquez sur un noble pour +1 influence (${pointsToDistribute} restants) ou Terminer pour garder le noble :`,
+        `Lions d'Or : Touchez un noble pour +1 influence (${pointsToDistribute} restants) ou Terminer :`,
         (target) => {
             if (target && target.id !== card.id && (target.influence || 1) < 4) {
                 if (pointsToDistribute === influence) {
@@ -996,7 +1013,7 @@ function applyPlayerSilverPower(playerNum, player, card, houseInf, checkSuperPow
     if (houseInf < currentInf && typeof enableDirectCardTargetSelection === "function") {
         enableDirectCardTargetSelection(
             's_power',
-            `Cerfs d'Argent : Appliquer l'influence des maisons (${houseInf}) au lieu de l'influence normale (${currentInf}) ?`,
+            `Cerfs d'Argent : Appliquer l'influence des maisons (${houseInf}) au lieu de (${currentInf}) ?`,
             applyChoice
         );
         return;
@@ -1007,22 +1024,23 @@ function applyPlayerSilverPower(playerNum, player, card, houseInf, checkSuperPow
         if (actionBar) {
             actionBar.innerHTML = '';
             actionBar.style.display = 'flex';
+            actionBar.classList.remove('hidden');
 
             const label = document.createElement('span');
-            label.className = 'mr-3 font-semibold text-xs text-stone-100';
+            label.className = 'mr-2 font-semibold text-xs text-stone-100';
             label.textContent = `Cerfs d'Argent : Appliquer l'influence des maisons (${houseInf}) au lieu de ${currentInf} ?`;
 
             const applyBtn = document.createElement('button');
             applyBtn.type = 'button';
             applyBtn.textContent = `Appliquer (${houseInf})`;
-            applyBtn.className = 'px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold cursor-pointer transition';
-            applyBtn.onclick = () => applyChoice(true);
+            applyBtn.className = 'min-h-[36px] px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold cursor-pointer transition';
+            bindTapAction(applyBtn, () => applyChoice(true));
 
             const keepBtn = document.createElement('button');
             keepBtn.type = 'button';
             keepBtn.textContent = `Garder (${currentInf})`;
-            keepBtn.className = 'ml-2 px-3 py-1.5 rounded-lg bg-stone-700 hover:bg-stone-600 text-stone-200 text-xs font-semibold border border-stone-500 cursor-pointer transition';
-            keepBtn.onclick = () => applyChoice(false);
+            keepBtn.className = 'min-h-[36px] px-3 py-1.5 rounded-lg bg-stone-700 hover:bg-stone-600 text-stone-200 text-xs font-semibold border border-stone-500 cursor-pointer transition';
+            bindTapAction(keepBtn, () => applyChoice(false));
 
             actionBar.appendChild(label);
             actionBar.appendChild(applyBtn);
@@ -1121,10 +1139,10 @@ function triggerSilverSuperPower(playerNum, callback) {
     }
 
     if (isHumanPlayer(playerNum)) {
-        showActionBar("Cerfs d'Argent : Poser un sceau et donner +1 influence à un noble de chaque maison ?", [
+        showActionBar("Cerfs d'Argent : Poser un sceau et +1 influence par maison ?", [
             {
                 text: "Appliquer",
-                class: "bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded",
+                class: "min-h-[36px] bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded text-xs font-bold",
                 onClick: () => {
                     hideActionBar();
                     player.seals['s'] = 1;
@@ -1146,7 +1164,7 @@ function triggerSilverSuperPower(playerNum, callback) {
                                 return;
                             }
 
-                            enableDirectCardTargetSelection('s_house', `Cerfs d'Argent : Choisissez un noble de la maison ${HOUSES[houseKey].name} (< 4 inf.) pour +1 influence.`, (selectedNoble) => {
+                            enableDirectCardTargetSelection('s_house', `Cerfs d'Argent : Noble ${HOUSES[houseKey].name} (< 4 inf.) pour +1 inf.`, (selectedNoble) => {
                                 if (selectedNoble && validIds.includes(selectedNoble.id)) {
                                     selectedNoble.influence = Math.min(4, (selectedNoble.influence || 1) + 1);
                                     addLog(`+1 influence accordé à un noble de la maison ${HOUSES[houseKey].name}.`);
@@ -1171,7 +1189,7 @@ function triggerSilverSuperPower(playerNum, callback) {
             },
             {
                 text: "Passer",
-                class: "bg-gray-600 hover:bg-gray-500 text-white px-4 py-2 rounded",
+                class: "min-h-[36px] bg-gray-600 hover:bg-gray-500 text-white px-3 py-1.5 rounded text-xs font-bold",
                 onClick: () => {
                     hideActionBar();
                     render();
@@ -1252,21 +1270,21 @@ function showActionBar(message, buttons = []) {
     actionBar.classList.remove('hidden');
 
     const buttonsHtml = buttons.map((btn, index) => `
-        <button id="btn-action-${index}" class="${btn.class || 'px-3 py-1 bg-stone-800 hover:bg-stone-700 rounded text-stone-300 text-xs font-bold'}">
+        <button id="btn-action-${index}" class="min-h-[36px] ${btn.class || 'px-3 py-1.5 bg-stone-800 hover:bg-stone-700 rounded text-stone-300 text-xs font-bold'}">
             ${btn.text}
         </button>
     `).join('');
 
     actionBar.innerHTML = `
-        <span class="text-amber-400 font-bold">${message}</span>
-        <div class="flex items-center gap-2">
+        <span class="text-amber-400 font-bold leading-tight">${message}</span>
+        <div class="flex items-center gap-2 flex-shrink-0">
             ${buttonsHtml}
         </div>
     `;
 
     buttons.forEach((btn, index) => {
         const el = document.getElementById(`btn-action-${index}`);
-        if (el) el.onclick = btn.onClick;
+        if (el) bindTapAction(el, btn.onClick);
     });
 }
 
@@ -1296,7 +1314,7 @@ function renderLogsFromState() {
     logContainer.innerHTML = '';
     state.logs.forEach((msg) => {
         const p = document.createElement('div');
-        p.className = 'text-xs py-0.5 border-b border-stone-800';
+        p.className = 'text-[11px] md:text-xs py-0.5 border-b border-stone-800';
         p.innerText = msg;
         logContainer.appendChild(p);
     });
@@ -1310,7 +1328,7 @@ function addLog(message) {
     const logContainer = document.getElementById('game-logs');
     if (logContainer) {
         const p = document.createElement('div');
-        p.className = 'text-xs py-0.5 border-b border-stone-800';
+        p.className = 'text-[11px] md:text-xs py-0.5 border-b border-stone-800';
         p.innerText = message;
         logContainer.appendChild(p);
         logContainer.scrollTop = logContainer.scrollHeight;
@@ -1345,15 +1363,15 @@ function renderMercenaryCard(playerNum) {
     const imgPath = typeof getCardImagePath === "function" ? getCardImagePath(mercCardObj) : '';
 
     return `
-        <div class="relative w-16 h-24 rounded-lg border-2 ${borderClass} shadow-md overflow-hidden flex flex-col justify-between p-1 select-none flex-shrink-0 bg-stone-900">
+        <div class="relative w-11 h-16 md:w-16 md:h-24 rounded-lg border-2 ${borderClass} shadow-md overflow-hidden flex flex-col justify-between p-0.5 md:p-1 select-none flex-shrink-0 bg-stone-900">
             ${imgPath ? `<img src="${imgPath}" alt="Mercenaire" class="absolute inset-0 w-full h-full object-cover z-0" onerror="this.style.display='none'">` : ''}
             <div class="relative z-10 mt-auto">
                 ${houseObj ? `
-                    <span class="block bg-stone-950/90 text-white text-[8px] font-semibold px-1 py-0.5 rounded text-center border border-white/20 truncate leading-tight">
+                    <span class="block bg-stone-950/90 text-white text-[7px] md:text-[8px] font-semibold px-1 py-0.5 rounded text-center border border-white/20 truncate leading-tight">
                         ${houseObj.name || assignedHouse.toUpperCase()}
                     </span>
                 ` : `
-                    <span class="block bg-stone-900/85 text-amber-200 text-[8px] px-1 py-0.5 rounded text-center leading-tight">
+                    <span class="block bg-stone-900/85 text-amber-200 text-[7px] md:text-[8px] px-1 py-0.5 rounded text-center leading-tight">
                         À assigner
                     </span>
                 `}
@@ -1391,7 +1409,7 @@ function assignMercenaryToHouse(playerNum, callback) {
             if (callback) callback();
         };
 
-        showActionBar("Mercenaire : Cliquez sur la carte d'une Maison de référence pour lui attribuer :", []);
+        showActionBar("Mercenaire : Touchez une Maison de référence pour lui attribuer :", []);
         render();
     } else {
         const availableHouses = Object.keys(HOUSES);
@@ -1499,7 +1517,7 @@ function triggerBlackSuperPower(playerNum, callback) {
     if (isHumanPlayer(playerNum)) {
         const validIds = flippableNobles.map(n => n.id);
 
-        enableDirectCardTargetSelection('black_superpower', "Super-pouvoir Noir : Choisissez un de vos nobles à retourner (ou Terminer).", (chosenCard) => {
+        enableDirectCardTargetSelection('black_superpower', "Super-pouvoir Noir : Touchez un de vos nobles à retourner (ou Terminer).", (chosenCard) => {
             if (chosenCard && validIds.includes(chosenCard.id)) {
                 chosenCard.currentFace = chosenCard.currentFace === chosenCard.faceA ? chosenCard.faceB : chosenCard.faceA;
                 addLog(`Super-pouvoir Noir (Joueur ${playerNum}) : Noble retourné en ${HOUSES[chosenCard.currentFace].name}.`);
@@ -1563,7 +1581,7 @@ function triggerRedEndGamePower(playerNum, callback) {
                 const card = redNobles[idx];
                 const otherFace = card.currentFace === card.faceA ? card.faceB : card.faceA;
 
-                showActionBar(`Loups Rouges : Voulez-vous retourner ce noble ?`, [
+                showActionBar(`Loups Rouges : Retourner ce noble ?`, [
                     {
                         text: "Passer / Suivant",
                         class: "px-3 py-1 bg-stone-800 hover:bg-stone-700 rounded text-stone-300 text-xs font-bold",
@@ -1575,7 +1593,7 @@ function triggerRedEndGamePower(playerNum, callback) {
                     }
                 ]);
 
-                enableDirectCardTargetSelection('r_power', `Loups Rouges : Cliquez sur le noble pour le retourner`, (choice) => {
+                enableDirectCardTargetSelection('r_power', `Loups Rouges : Touchez le noble pour le retourner`, (choice) => {
                     if (choice && choice.id === card.id) {
                         card.currentFace = otherFace;
                         flippedCount++;
@@ -1719,8 +1737,9 @@ function promptBlueSuperPowerHouse(callback) {
 
     const actionBar = document.getElementById('game-action-bar');
     if (actionBar) {
-        actionBar.innerHTML = `<span style="margin-right: 10px; font-weight: bold;">Superpouvoir Bleu : cliquez sur une carte Maison (hors Argent)</span>`;
+        actionBar.innerHTML = `<span class="font-bold text-xs text-amber-400">Superpouvoir Bleu : touchez une carte Maison (hors Argent)</span>`;
         actionBar.style.display = 'flex';
+        actionBar.classList.remove('hidden');
     }
 
     if (typeof render === "function") render();
@@ -1825,8 +1844,8 @@ function triggerBlueEndGamePower(playerNum, callback) {
     enableDirectCardTargetSelection(
         'blue_power',
         hasSuperPower
-            ? "Superpouvoir Bleu (+15 pts d'écart) : Choisissez une carte dans la Cour puis sa couleur."
-            : "Pouvoir Bleu : Choisissez une carte dans la Cour à récupérer.",
+            ? "Superpouvoir Bleu (+15 pts) : Touchez une carte de la Cour puis sa couleur."
+            : "Pouvoir Bleu : Touchez une carte dans la Cour à récupérer.",
         (chosenCard) => {
             if (chosenCard && courtIds.includes(chosenCard.id)) {
                 if (hasSuperPower && typeof promptBlueSuperPowerHouse === "function") {
@@ -1875,15 +1894,15 @@ function renderHouseCard(houseCode) {
     };
 
     return `
-        <div class="relative inline-block m-1">
-            <img src="images/house_${houseCode}.png" alt="Maison ${houseCode}" class="w-24 h-32 object-cover rounded-lg border border-stone-700 shadow-md">
+        <div onclick="openHousePreview('${houseCode}')" class="house-card-wrapper relative inline-block">
+            <img src="images/house_${houseCode}.png" alt="Maison ${houseCode}" class="house-ref-img w-9 h-12 md:w-20 md:h-28 object-cover rounded-md md:rounded-lg border border-stone-700 shadow">
             
             ${maxSeals > 0 ? `
-                <div class="absolute -top-2 -left-2 ${getBadgeClass(p1Seals)} font-bold text-xs px-2 py-0.5 rounded-full shadow-lg border border-stone-900 flex items-center gap-1">
-                    🛡️ ${p1Seals}/${maxSeals}
+                <div class="seal-badge absolute top-0.5 left-0.5 md:top-1 md:left-1 ${getBadgeClass(p1Seals)} font-bold text-[9px] md:text-xs leading-none px-1 md:px-1.5 py-0.5 rounded-full shadow border border-stone-900 flex items-center justify-center z-10 tabular-nums">
+                    ${p1Seals}/${maxSeals}
                 </div>
-                <div class="absolute -top-2 -right-2 ${getBadgeClass(p2Seals)} font-bold text-xs px-2 py-0.5 rounded-full shadow-lg border border-stone-900 flex items-center gap-1">
-                    🛡️ ${p2Seals}/${maxSeals}
+                <div class="seal-badge absolute top-0.5 right-0.5 md:top-1 md:right-1 ${getBadgeClass(p2Seals)} font-bold text-[9px] md:text-xs leading-none px-1 md:px-1.5 py-0.5 rounded-full shadow border border-stone-900 flex items-center justify-center z-10 tabular-nums">
+                    ${p2Seals}/${maxSeals}
                 </div>
             ` : ''}
         </div>
@@ -1895,12 +1914,11 @@ function renderHousesReference() {
     if (!container) return;
 
     container.innerHTML = '';
-    const allHouses = ['y', 'g', 'n', 's', 'r', 'b', 'm'];
 
     const isMercenaryMode = (state.powerTargetMode === 'mercenary_house');
     const isBlueSuperPowerMode = (state.powerTargetMode === 'blue_house');
 
-    allHouses.forEach(houseKey => {
+    COLOR_ORDER.forEach(houseKey => {
         const houseCardEl = document.createElement('div');
         const house = (typeof HOUSES !== "undefined" && HOUSES[houseKey])
             ? HOUSES[houseKey]
@@ -1910,7 +1928,7 @@ function renderHousesReference() {
 
         if (isMercenaryMode) {
             modeClasses = "ring-4 ring-emerald-400 cursor-pointer animate-pulse hover:scale-105 z-30 transition-all";
-            houseCardEl.onclick = () => {
+            bindTapAction(houseCardEl, () => {
                 const cb = state.onTargetSelectedCallback;
                 state.powerTargetMode = null;
                 state.validTargetHouseKeys = null;
@@ -1918,13 +1936,13 @@ function renderHousesReference() {
                 state.onTargetSelectedCallback = null;
                 if (typeof hideActionBar === "function") hideActionBar();
                 if (typeof cb === "function") cb(houseKey);
-            };
+            });
         } else if (isBlueSuperPowerMode) {
             if (houseKey === 'm') {
                 modeClasses = "opacity-30 pointer-events-none";
             } else {
                 modeClasses = "ring-4 ring-sky-400 cursor-pointer animate-pulse hover:scale-105 z-30 transition-all";
-                houseCardEl.onclick = () => {
+                bindTapAction(houseCardEl, () => {
                     const cb = state.onTargetSelectedCallback;
                     state.powerTargetMode = null;
                     state.validTargetHouseKeys = null;
@@ -1932,13 +1950,13 @@ function renderHousesReference() {
                     state.onTargetSelectedCallback = null;
                     if (typeof hideActionBar === "function") hideActionBar();
                     if (typeof cb === "function") cb(houseKey);
-                };
+                });
             }
         } else {
-            modeClasses = "opacity-80";
+            modeClasses = "opacity-85";
         }
 
-        houseCardEl.className = `relative rounded-lg border-2 ${house.color} overflow-hidden shadow bg-stone-900 transition-all ${modeClasses}`;
+        houseCardEl.className = `relative rounded-lg border-2 ${house.color} overflow-hidden shadow bg-stone-900 transition-all flex-shrink-0 ${modeClasses}`;
         houseCardEl.innerHTML = renderHouseCard(houseKey);
 
         container.appendChild(houseCardEl);
@@ -1959,7 +1977,7 @@ function renderPlayerDiscardColumn(playerNum, slotId, countId) {
 
     if (discard.length === 0) {
         slotEl.innerHTML = `
-            <div class="w-16 h-24 rounded-lg border border-dashed border-stone-700 bg-stone-900/50 flex items-center justify-center text-[10px] text-stone-500 text-center p-1 select-none flex-shrink-0">
+            <div class="w-11 h-16 md:w-16 md:h-24 rounded-lg border border-dashed border-stone-700 bg-stone-900/50 flex items-center justify-center text-[9px] md:text-[10px] text-stone-500 text-center p-1 select-none flex-shrink-0">
                 Vide
             </div>
         `;
@@ -1972,12 +1990,12 @@ function renderPlayerDiscardColumn(playerNum, slotId, countId) {
             ? HOUSES[houseKey]
             : { name: "Carte", color: "bg-stone-800 border-stone-600" };
         const imgPath = typeof getCardImagePath === "function" ? getCardImagePath(card) : '';
-        const overlapClass = index > 0 ? "-ml-8" : "";
+        const overlapClass = index > 0 ? "-ml-6 md:-ml-8" : "";
 
         return `
             <div
                 title="${house.name} (#${index + 1})"
-                class="relative w-16 h-24 rounded-lg border-2 ${house.color} overflow-hidden flex flex-col justify-between p-1 bg-stone-900/75 shadow flex-shrink-0 opacity-70 hover:opacity-100 transition-all duration-150 hover:-translate-y-1 hover:z-20 ${overlapClass}"
+                class="relative w-11 h-16 md:w-16 md:h-24 rounded-lg border-2 ${house.color} overflow-hidden flex flex-col justify-between p-0.5 md:p-1 bg-stone-900/75 shadow flex-shrink-0 opacity-75 hover:opacity-100 transition-all duration-150 ${overlapClass}"
             >
                 ${imgPath ? `<img src="${imgPath}" alt="${house.name}" class="absolute inset-0 w-full h-full object-cover z-0" onerror="this.style.display='none'">` : ''}
             </div>
@@ -2050,9 +2068,9 @@ function render() {
         const isInCircle = state.circleCardIds && state.circleCardIds.includes(card.id);
         const isPreviewFirstTwo = previewSectionIndices.has(idx);
 
-        const marginClass = idx > 0 ? "-ml-12" : "";
+        const marginClass = idx > 0 ? "-ml-7 md:-ml-12" : "";
         const circleHighlight = ((state.phase === 2 && isInCircle) || isPreviewFirstTwo)
-            ? "ring-4 ring-amber-400 -translate-y-3 z-20"
+            ? "ring-4 ring-amber-400 -translate-y-2 md:-translate-y-3 z-20"
             : "";
         const boundHighlight = (isFirstBound || isSecondBound) ? "ring-4 ring-sky-400" : "";
         let isSelectable = false;
@@ -2076,16 +2094,16 @@ function render() {
             ? "cursor-pointer hover:scale-105 hover:z-30"
             : "pointer-events-none opacity-80 cursor-not-allowed";
 
-        cardEl.className = `court-card relative w-28 h-44 rounded-xl border-2 ${house.color} shadow-lg overflow-hidden flex flex-col justify-between p-2 select-none flex-shrink-0 transition-all duration-200 ${marginClass} ${circleHighlight} ${boundHighlight} ${lockClass}`;
-
+        // cardEl.className = `court-card relative w-16 h-24 md:w-28 md:h-44 rounded-xl border-2 ${house.color} shadow-lg overflow-hidden flex flex-col justify-between p-1 md:p-2 select-none flex-shrink-0 transition-all duration-200 ${marginClass} ${circleHighlight} ${boundHighlight} ${lockClass}`;
+        cardEl.className = `court-card relative w-12 h-20 md:w-28 md:h-44 rounded-lg md:rounded-xl border-2 ${house.color} shadow-lg overflow-hidden flex flex-col justify-between p-0.5 md:p-2 select-none flex-shrink-0 transition-all duration-200 ${marginClass} ${circleHighlight} ${boundHighlight} ${lockClass}`;
         cardEl.innerHTML = `
             <img src="${imgPath}" alt="${house.name}" class="absolute inset-0 w-full h-full object-cover z-0" onerror="this.style.display='none'">
-            ${isFirstBound ? `<span class="relative z-10 bg-sky-600 text-white text-[9px] px-1 rounded text-center">Section 1 (${dir === 1 ? 'DROITE ➔' : '◄ GAUCHE'})</span>` : ''}
-            ${isSecondBound ? '<span class="relative z-10 bg-sky-600 text-white text-[9px] px-1 rounded text-center">Section 2</span>' : ''}
+            ${isFirstBound ? `<span class="relative z-10 bg-sky-600 text-white text-[8px] md:text-[9px] px-1 rounded text-center leading-tight">Sec 1 (${dir === 1 ? '➔' : '◄'})</span>` : ''}
+            ${isSecondBound ? '<span class="relative z-10 bg-sky-600 text-white text-[8px] md:text-[9px] px-1 rounded text-center leading-tight">Sec 2</span>' : ''}
         `;
 
         if (isSelectable) {
-            cardEl.onclick = () => handleCardClick(idx);
+            bindTapAction(cardEl, () => handleCardClick(idx));
         }
 
         courtContainer.appendChild(cardEl);
@@ -2112,7 +2130,7 @@ function renderPlayerZone(playerNum, containerId, mercenarySlotId) {
     const container = document.getElementById(containerId);
     if (container) {
         container.innerHTML = '';
-        container.className = "flex gap-3 items-start overflow-x-auto p-2";
+        container.className = "flex gap-1.5 md:gap-3 items-start overflow-x-auto p-1 md:p-2";
 
         const groups = {};
         state.players[playerNum].nobles.forEach(noble => {
@@ -2126,7 +2144,7 @@ function renderPlayerZone(playerNum, containerId, mercenarySlotId) {
             const houseNobles = groups[houseCode];
 
             const colEl = document.createElement('div');
-            colEl.className = "flex flex-col space-y-2";
+            colEl.className = "flex flex-col space-y-1 md:space-y-2 flex-shrink-0";
 
             houseNobles.forEach((noble) => {
                 const el = document.createElement('div');
@@ -2142,15 +2160,15 @@ function renderPlayerZone(playerNum, containerId, mercenarySlotId) {
                     ? 'ring-4 ring-emerald-400 cursor-pointer animate-pulse hover:scale-105 z-30'
                     : (isPowerMode ? 'opacity-40 pointer-events-none' : '');
 
-                el.className = `relative w-16 h-24 rounded-lg border-2 ${house.color} overflow-hidden shadow bg-stone-900 transition-all flex flex-col justify-end p-1 ${lockClass}`;
+                el.className = `relative w-11 h-16 md:w-16 md:h-24 rounded-lg border-2 ${house.color} overflow-hidden shadow bg-stone-900 transition-all flex flex-col justify-end p-0.5 md:p-1 flex-shrink-0 ${lockClass}`;
 
                 el.innerHTML = `
                     <img src="${imgPath}" alt="${house.name}" class="absolute inset-0 w-full h-full object-cover z-0" onerror="this.style.display='none'">
-                    <div class="relative z-10 bg-black/75 rounded px-1 text-[9px] font-extrabold text-center text-white">Inf: ${noble.influence}</div>
+                    <div class="relative z-10 bg-black/75 rounded px-1 text-[8px] md:text-[9px] font-extrabold text-center text-white leading-tight">Inf:${noble.influence}</div>
                 `;
 
                 if (isTargetable && state.onTargetSelectedCallback) {
-                    el.onclick = () => state.onTargetSelectedCallback(noble);
+                    bindTapAction(el, () => state.onTargetSelectedCallback(noble));
                 }
 
                 colEl.appendChild(el);
@@ -2182,17 +2200,20 @@ function enableDirectCardTargetSelection(mode, promptText, callback, validIds = 
         actionBar.style.display = 'flex';
         actionBar.classList.remove('hidden');
         actionBar.innerHTML = `
-            <span class="text-amber-400 font-bold">${promptText}</span>
-            <button id="btn-cancel-power" class="px-3 py-1 bg-stone-800 hover:bg-stone-700 rounded text-stone-300 text-xs font-bold">Passer / Terminer</button>
+            <span class="text-amber-400 font-bold leading-tight">${promptText}</span>
+            <button id="btn-cancel-power" class="min-h-[36px] px-3 py-1.5 bg-stone-800 hover:bg-stone-700 rounded text-stone-300 text-xs font-bold flex-shrink-0">Passer / Terminer</button>
         `;
-        document.getElementById('btn-cancel-power').onclick = () => {
-            const cb = state.onTargetSelectedCallback;
-            state.powerTargetMode = null;
-            state.validTargetIds = null;
-            hideActionBar();
-            render();
-            if (cb) cb(null);
-        };
+        const cancelBtn = document.getElementById('btn-cancel-power');
+        if (cancelBtn) {
+            bindTapAction(cancelBtn, () => {
+                const cb = state.onTargetSelectedCallback;
+                state.powerTargetMode = null;
+                state.validTargetIds = null;
+                hideActionBar();
+                render();
+                if (cb) cb(null);
+            });
+        }
     } else {
         console.warn("Attention : élément 'game-action-bar' introuvable dans le DOM.");
     }
@@ -3720,7 +3741,7 @@ function showEndGameModal(s1 = null, s2 = null) {
     if (!modal) {
         modal = document.createElement("div");
         modal.id = "end-game-modal";
-        modal.className = "fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-xs p-4";
+        modal.className = "fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-xs p-2.5 md:p-4";
         document.body.appendChild(modal);
     }
 
@@ -3728,7 +3749,7 @@ function showEndGameModal(s1 = null, s2 = null) {
     if (!miniBar) {
         miniBar = document.createElement("div");
         miniBar.id = "end-game-floating-bar";
-        miniBar.className = "fixed bottom-4 right-4 z-50 hidden items-center gap-3 bg-stone-900/95 border border-amber-500/50 rounded-xl px-4 py-2.5 shadow-2xl text-stone-100 text-xs";
+        miniBar.className = "fixed bottom-3 right-3 z-50 hidden items-center gap-2 md:gap-3 bg-stone-900/95 border border-amber-500/50 rounded-xl px-3 md:px-4 py-2 shadow-2xl text-stone-100 text-xs";
         document.body.appendChild(miniBar);
     }
 
@@ -3737,34 +3758,34 @@ function showEndGameModal(s1 = null, s2 = null) {
         : "";
 
     modal.innerHTML = `
-        <div class="bg-stone-900 border border-stone-700 rounded-2xl shadow-2xl max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden text-stone-100">
-            <div class="p-5 border-b border-stone-800 bg-stone-950/60 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div class="bg-stone-900 border border-stone-700 rounded-2xl shadow-2xl max-w-4xl w-full max-h-[92dvh] flex flex-col overflow-hidden text-stone-100">
+            <div class="p-3.5 md:p-5 border-b border-stone-800 bg-stone-950/60 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 md:gap-4">
                 <div>
-                    <div class="text-xs uppercase tracking-widest text-stone-400 font-semibold">Fin de la partie</div>
-                    <h2 class="text-2xl font-extrabold ${winnerBadgeClass} mt-0.5">${winnerTitle}</h2>
+                    <div class="text-[10px] md:text-xs uppercase tracking-widest text-stone-400 font-semibold">Fin de la partie</div>
+                    <h2 class="text-lg md:text-2xl font-extrabold ${winnerBadgeClass} mt-0.5">${winnerTitle}</h2>
                 </div>
-                <div class="flex items-center gap-3">
-                    <div class="bg-stone-800/90 border border-stone-700 rounded-xl px-4 py-2 text-center">
-                        <div class="text-[11px] text-stone-400 uppercase">${p1Name}</div>
-                        <div class="text-xl font-black text-amber-400">${score1} pts</div>
+                <div class="flex items-center gap-2 md:gap-3">
+                    <div class="bg-stone-800/90 border border-stone-700 rounded-xl px-3 py-1.5 md:px-4 md:py-2 text-center">
+                        <div class="text-[10px] md:text-[11px] text-stone-400 uppercase">${p1Name}</div>
+                        <div class="text-base md:text-xl font-black text-amber-400">${score1} pts</div>
                     </div>
-                    <div class="text-stone-500 font-bold">VS</div>
-                    <div class="bg-stone-800/90 border border-stone-700 rounded-xl px-4 py-2 text-center">
-                        <div class="text-[11px] text-stone-400 uppercase">${p2Name}</div>
-                        <div class="text-xl font-black text-amber-400">${score2} pts</div>
+                    <div class="text-stone-500 font-bold text-xs md:text-base">VS</div>
+                    <div class="bg-stone-800/90 border border-stone-700 rounded-xl px-3 py-1.5 md:px-4 md:py-2 text-center">
+                        <div class="text-[10px] md:text-[11px] text-stone-400 uppercase">${p2Name}</div>
+                        <div class="text-base md:text-xl font-black text-amber-400">${score2} pts</div>
                     </div>
                 </div>
             </div>
 
-            <div class="p-5 overflow-y-auto flex-1">
+            <div class="p-3.5 md:p-5 overflow-y-auto flex-1">
                 ${summaryHTML}
             </div>
 
-            <div class="p-4 border-t border-stone-800 bg-stone-950/60 flex flex-wrap items-center justify-between gap-3">
+            <div class="p-3 md:p-4 border-t border-stone-800 bg-stone-950/60 flex flex-wrap items-center justify-between gap-2.5 md:gap-3">
                 <button
                     id="btn-hide-summary-for-board"
                     type="button"
-                    class="px-4 py-2.5 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-200 font-semibold text-sm border border-stone-600 cursor-pointer transition"
+                    class="min-h-[40px] px-4 py-2 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-200 font-semibold text-xs md:text-sm border border-stone-600 cursor-pointer transition"
                 >
                     Voir le plateau
                 </button>
@@ -3772,7 +3793,7 @@ function showEndGameModal(s1 = null, s2 = null) {
                 <button
                     id="btn-replay-game"
                     type="button"
-                    class="px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 active:scale-[0.99] text-white font-bold text-sm shadow-lg cursor-pointer transition"
+                    class="min-h-[40px] px-5 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 active:scale-[0.99] text-white font-bold text-xs md:text-sm shadow-lg cursor-pointer transition"
                 >
                     Rejouer
                 </button>
@@ -3786,14 +3807,14 @@ function showEndGameModal(s1 = null, s2 = null) {
         <button
             id="btn-reopen-summary"
             type="button"
-            class="px-3 py-1.5 rounded-lg bg-stone-800 hover:bg-stone-700 text-stone-100 font-semibold border border-stone-600 cursor-pointer transition"
+            class="min-h-[36px] px-3 py-1.5 rounded-lg bg-stone-800 hover:bg-stone-700 text-stone-100 font-semibold border border-stone-600 cursor-pointer transition"
         >
             Résumé
         </button>
         <button
             id="btn-floating-replay"
             type="button"
-            class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold cursor-pointer transition"
+            class="min-h-[36px] px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold cursor-pointer transition"
         >
             Rejouer
         </button>
@@ -3832,10 +3853,10 @@ function showEndGameModal(s1 = null, s2 = null) {
     modal.style.display = "flex";
     miniBar.style.display = "none";
 
-    document.getElementById("btn-hide-summary-for-board").onclick = hideToInspectBoard;
-    document.getElementById("btn-reopen-summary").onclick = reopenSummary;
-    document.getElementById("btn-replay-game").onclick = triggerReplay;
-    document.getElementById("btn-floating-replay").onclick = triggerReplay;
+    bindTapAction(document.getElementById("btn-hide-summary-for-board"), hideToInspectBoard);
+    bindTapAction(document.getElementById("btn-reopen-summary"), reopenSummary);
+    bindTapAction(document.getElementById("btn-replay-game"), triggerReplay);
+    bindTapAction(document.getElementById("btn-floating-replay"), triggerReplay);
 }
 
 function renderEndGameSummaryHTML() {
@@ -3880,7 +3901,7 @@ function renderEndGameSummaryHTML() {
     `).join("");
 
     return `
-    <div class="space-y-4 text-xs text-stone-200 mt-4">
+    <div class="space-y-4 text-xs text-stone-200 mt-2">
         <div class="bg-stone-800/80 border border-stone-700 rounded-lg p-3">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
                 <span class="font-bold text-amber-400 uppercase tracking-wider">1. Cour initiale</span>
@@ -3985,3 +4006,109 @@ function renderEndGameSummaryHTML() {
         </div>
     </div>`;
 }
+
+function toggleGameLog() {
+    const isHidden = document.body.classList.toggle('hide-log');
+    const btn = document.getElementById('btn-toggle-log');
+    if (btn) {
+        btn.textContent = isHidden ? '📜 Voir Log' : '📜 Masquer Log';
+        btn.classList.toggle('bg-stone-800', !isHidden);
+        btn.classList.toggle('text-stone-200', !isHidden);
+        btn.classList.toggle('bg-amber-600', isHidden);
+        btn.classList.toggle('text-stone-950', isHidden);
+    }
+    if (!isHidden && typeof renderLogsFromState === 'function') {
+        renderLogsFromState();
+    }
+};
+
+function switchPlayerTab(playerNum, tabName) {
+    const card = document.querySelector(`.player-card[data-player="${playerNum}"]`);
+    if (!card) return;
+
+    card.dataset.activeTab = tabName;
+    card.querySelectorAll('.player-tab-btn').forEach((btn) => {
+        btn.classList.toggle('is-active', btn.dataset.tab === tabName);
+    });
+}
+
+// Synchronise automatiquement le compteur de défausse sur l'affichage ordinateur
+const syncDiscardCounts = () => {
+    [1, 2].forEach((p) => {
+        const src = document.getElementById(`p${p}-discard-count`);
+        const dest = document.querySelector(`.player-card[data-player="${p}"] .desktop-discard-count`);
+        if (src && dest) dest.textContent = src.textContent;
+    });
+};
+const discardObserver = new MutationObserver(syncDiscardCounts);
+['p1-discard-count', 'p2-discard-count'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) discardObserver.observe(el, { childList: true, characterData: true, subtree: true });
+});
+
+function openHousePreview(houseCode) {
+    const modal = document.getElementById('house-preview-modal');
+    const img = document.getElementById('house-preview-img');
+    const sealsBox = document.getElementById('house-preview-seals');
+    if (!modal || !img) return;
+
+    img.src = `images/house_${houseCode}.png`;
+    img.alt = `Maison ${houseCode}`;
+
+    if (sealsBox && state?.players?.[1]?.seals && state?.players?.[2]?.seals) {
+        const maxSealsConfig = { g: 2, n: 2, y: 2, s: 1, r: 0, b: 0 };
+        const maxSeals = maxSealsConfig[houseCode] || 0;
+        const p1 = state.players[1].seals[houseCode] || 0;
+        const p2 = state.players[2].seals[houseCode] || 0;
+
+        sealsBox.innerHTML = maxSeals > 0
+            ? `<span class="px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40">J1 : ${p1}/${maxSeals}</span>
+               <span class="px-2.5 py-1 rounded-full bg-blue-500/20 text-blue-300 border border-blue-500/40">IA : ${p2}/${maxSeals}</span>`
+            : `<span class="text-stone-400">Aucun sceau sur cette maison</span>`;
+    }
+
+    modal.classList.remove('hidden');
+}
+
+function closeHousePreview(event) {
+    if (event && event.target !== event.currentTarget) return;
+    const modal = document.getElementById('house-preview-modal');
+    if (modal) modal.classList.add('hidden');
+}
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeHousePreview();
+});
+
+function setLogVisibility(hidden) {
+    const asideEl = document.querySelector('.game-aside');
+    const btn = document.getElementById('btn-toggle-log');
+
+    if (asideEl) asideEl.classList.toggle('hidden', hidden);
+    document.body.classList.toggle('hide-log', hidden);
+
+    if (btn) {
+        btn.textContent = hidden ? '📜 Voir Log' : '📜 Masquer Log';
+        btn.classList.toggle('bg-amber-600', hidden);
+        btn.classList.toggle('text-stone-950', hidden);
+        btn.classList.toggle('bg-stone-800', !hidden);
+        btn.classList.toggle('text-stone-200', !hidden);
+    }
+}
+
+function sortCardsByColor(cards) {
+    return [...cards].sort((a, b) => {
+        const colorA = (a.house || a.color || a.houseCode || '').toLowerCase();
+        const colorB = (b.house || b.color || b.houseCode || '').toLowerCase();
+        const idxA = COLOR_ORDER.indexOf(colorA);
+        const idxB = COLOR_ORDER.indexOf(colorB);
+        return (idxA === -1 ? 999 : idxA) - (idxB === -1 ? 999 : idxB);
+    });
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    const isSmartphone = window.matchMedia('(max-width: 767px) and (orientation: portrait), (orientation: landscape) and (max-height: 520px)').matches;
+    if (isSmartphone) {
+        setLogVisibility(true);
+    }
+});
