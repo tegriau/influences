@@ -7,7 +7,6 @@ let botTurnTimeout = null;
 let currentGameMode = 'pve';
 
 // Configuration publique Supabase (optionnelle pour le mode 1 vs 1 en ligne)
-// Tu peux aussi renseigner URL + Anon Key directement dans la modale "En ligne (1v1)"
 const ONLINE_CONFIG = {
     supabaseUrl: 'https://oxcgmsnxxdqyqqmgojam.supabase.co',
     supabaseAnonKey: 'sb_publishable_mYdV-QPBswvjVvvPnEp1PQ_EWxrjsKY'
@@ -19,16 +18,105 @@ const onlineSession = {
     client: null,
     channel: null,
     roomCode: null,
-    myPlayerNum: null, // 1 (hôte) ou 2 (invité)
+    myPlayerNum: null,
     connectedPlayers: 1,
     statusText: 'Hors ligne'
 };
 
 const AI_LEVELS = {
-    beginner: { label: 'Débutant', rollouts: 20 },
+    novice: { label: 'Novice', rollouts: 5 },
+    beginner: { label: 'Débutant', rollouts: 25 },
     intermediate: { label: 'Intermédiaire', rollouts: 70 },
-    expert: { label: 'Expert', rollouts: 150 }
+    advanced: { label: 'Avancé', rollouts: 250 },
+    master: { label: 'Maître', rollouts: 550 }
 };
+
+function getDifficultyTierInfo(rollouts) {
+    const val = Math.max(1, Number(rollouts) || 1);
+    if (val <= 10) {
+        return {
+            key: 'novice',
+            label: 'Novice',
+            badgeClass: 'bg-stone-700 text-stone-200 border-stone-500'
+        };
+    }
+    if (val <= 50) {
+        return {
+            key: 'beginner',
+            label: 'Débutant',
+            badgeClass: 'bg-emerald-900/80 text-emerald-300 border-emerald-600/60'
+        };
+    }
+    if (val <= 150) {
+        return {
+            key: 'intermediate',
+            label: 'Intermédiaire',
+            badgeClass: 'bg-sky-900/80 text-sky-300 border-sky-600/60'
+        };
+    }
+    if (val <= 500) {
+        return {
+            key: 'advanced',
+            label: 'Avancé',
+            badgeClass: 'bg-amber-900/80 text-amber-300 border-amber-500/60'
+        };
+    }
+    return {
+        key: 'master',
+        label: 'Maître',
+        badgeClass: 'bg-rose-900/80 text-rose-200 border-rose-500/60'
+    };
+}
+
+function getPlayerDisplayName(playerNum, options = {}) {
+    const num = playerNum === 2 ? 2 : 1;
+    const mode = options.gameMode || state?.gameMode || currentGameMode || 'pve';
+
+    let human;
+    if (mode === 'pvp' || mode === 'online') {
+        human = true;
+    } else if (mode === 'eve') {
+        human = false;
+    } else if (mode === 'pve' || mode === 'tutorial') {
+        human = num === 1;
+    } else if (typeof isHumanPlayer === "function") {
+        human = isHumanPlayer(num);
+    } else {
+        human = num === 1;
+    }
+
+    if (!human) {
+        const rollouts = typeof options.aiRollouts?.[num] === "number"
+            ? options.aiRollouts[num]
+            : (typeof getAiRollouts === "function" ? getAiRollouts(num) : 70);
+        return `Robot (${rollouts})`;
+    }
+
+    if (mode === 'online') return `Joueur ${num} (En ligne)`;
+    if (mode === 'tutorial') return num === 1 ? 'Joueur 1 (Apprenti)' : `Joueur ${num}`;
+    return `Joueur ${num}`;
+}
+
+function syncPlayerLabelsInUI() {
+    const p1Name = getPlayerDisplayName(1);
+    const p2Name = getPlayerDisplayName(2);
+
+    const p1LabelEl = document.getElementById('p1-label');
+    const p2LabelEl = document.getElementById('p2-label');
+    if (p1LabelEl) p1LabelEl.textContent = p1Name;
+    if (p2LabelEl) p2LabelEl.textContent = p2Name;
+
+    const p1TabEl = document.getElementById('p1-nobles-tab');
+    const p2TabEl = document.getElementById('p2-nobles-tab');
+    if (p1TabEl) p1TabEl.textContent = `${p1Name} (Nobles)`;
+    if (p2TabEl) p2TabEl.textContent = `${p2Name} (Nobles)`;
+
+    const p1TitleEl = document.getElementById('p1-nobles-title');
+    const p2TitleEl = document.getElementById('p2-nobles-title');
+    if (p1TitleEl) p1TitleEl.textContent = `${p1Name} (Nobles)`;
+    if (p2TitleEl) p2TitleEl.textContent = `${p2Name} (Nobles)`;
+}
+
 const CARDS_IN_COURT_END_GAME_THRESHOLD = 6;
 const HOUSES = {
     n: { name: "Corbeaux Noirs", color: "bg-neutral-800 text-white border-neutral-600", power: "Retourner un noble." },
@@ -57,6 +145,327 @@ function bindTapAction(el, handler) {
     el.addEventListener('click', (e) => {
         if (e.detail === 0) run(e);
     });
+}
+
+// ============================================================================
+// MODULE TUTORIEL INTERACTIF
+// ============================================================================
+function isTutorialMode() {
+    return (state?.gameMode || currentGameMode) === 'tutorial';
+}
+
+function getTutorialGuidance() {
+    if (!state || !isTutorialMode()) return null;
+
+    if (state.powerTargetMode) {
+        const powerMessages = {
+            n_power: {
+                title: "Étape Pouvoir — Corbeaux Noirs",
+                text: "Touchez l'un de vos Nobles pour retourner sa face (et poser un Sceau noir), ou cliquez sur « Passer / Terminer ».",
+                hint: "Astuce : retourner une carte change sa Maison actuelle ; chaque Noble a deux faces (recto/verso) et rapporte Influence × Nombre de cartes de cette Maison."
+            },
+            g_power: {
+                title: "Étape Pouvoir — Chênes Verts",
+                text: "Touchez un Noble d'une autre Maison que Vert (avec moins de 4 d'influence) pour lui ajouter +1 d'influence.",
+                hint: "Astuce : monter une carte à 4 d'influence peut aussi vous aider à poser un Sceau vert (utile en fin de partie)."
+            },
+            y_power: {
+                title: "Étape Pouvoir — Lions d'Or",
+                text: "Vous pouvez défausser ce Lion d'Or pour distribuer +1 d'influence à d'autres Nobles, ou cliquer sur « Passer / Terminer » pour le garder.",
+                hint: "Astuce : garder un Lion d'Or est souvent plus rentable en début de partie pour construire une Maison forte."
+            },
+            s_power: {
+                title: "Étape Pouvoir — Cerfs d'Argent",
+                text: "Choisissez si vous souhaitez appliquer l'influence liée à vos Maisons ou garder l'influence actuelle.",
+                hint: "Astuce : les Cerfs d'Argent sont intéressants quand vous diversifiez vos Maisons."
+            }
+        };
+        return powerMessages[state.powerTargetMode] || {
+            title: "Choix de cible",
+            text: "Sélectionnez la cible proposée dans la barre d'action ou passez l'étape.",
+            hint: "Cliquez sur une carte mise en évidence ou sur « Passer / Terminer »."
+        };
+    }
+
+    if (state.phase === 1) {
+        if (state.bounds.firstCardId === null) {
+            const suggestedCard = state.court.find(c => !c.isMercenary && c.currentFace === 'y') || state.court[0];
+            const suggestedIdx = suggestedCard ? state.court.findIndex(c => c.id === suggestedCard.id) : 0;
+            const houseLabel = suggestedCard && HOUSES[suggestedCard.currentFace] ? HOUSES[suggestedCard.currentFace].name : "une carte";
+
+            return {
+                title: `Tour ${state.turn} • Phase 1A — Poser la 1re Section`,
+                text: "Touchez une carte de la Cour pour démarrer la délimitation du Cercle, puis choisissez la direction (◄ Gauche ou Droite ►).",
+                hint: `Coup conseillé : touchez la carte mise en valeur (${houseLabel}) et choisissez « Droite ► » pour englober plusieurs cartes.`,
+                recommendedCourtIndices: suggestedIdx >= 0 ? [suggestedIdx] : [],
+                recommendedDir: 1
+            };
+        } else {
+            const validSecondIndices = state.court
+                .map((c, idx) => ({ c, idx }))
+                .filter(({ c }) => {
+                    if (!c || c.id === state.bounds.firstCardId) return false;
+                    const circle = simulateCircle(state.bounds.firstCardId, state.bounds.firstDir, c.id, state.court);
+                    return circle.length >= 2 && circle.length <= 5;
+                })
+                .map(({ idx }) => idx);
+
+            const recIdx = validSecondIndices[validSecondIndices.length - 1] ?? validSecondIndices[0] ?? -1;
+
+            return {
+                title: `Tour ${state.turn} • Phase 1B — Fermer le Cercle`,
+                text: "Touchez une seconde carte de la Cour pour fermer le Cercle. Il doit contenir au moins 2 cartes (surlignées en doré).",
+                hint: "Coup conseillé : touchez la carte clignotante pour former un Cercle ciblé où la Maison de votre choix est bien représentée.",
+                recommendedCourtIndices: recIdx >= 0 ? [recIdx] : []
+            };
+        }
+    }
+
+    if (state.phase === 2) {
+        const circleCards = state.court
+            .map((c, idx) => ({ c, idx }))
+            .filter(({ c }) => c && state.circleCardIds.includes(c.id));
+
+        let bestIdx = -1;
+        let bestInf = 0;
+
+        circleCards.forEach(({ c, idx }) => {
+            if (c.isMercenary) {
+                if (bestIdx === -1) bestIdx = idx;
+                return;
+            }
+            const inf = computeInfluence(state, state.currentPlayer, c);
+            if (inf > bestInf) {
+                bestInf = inf;
+                bestIdx = idx;
+            }
+        });
+
+        const pickedCard = bestIdx >= 0 ? state.court[bestIdx] : null;
+        const pickedLabel = pickedCard
+            ? (pickedCard.isMercenary ? "le Mercenaire" : `${HOUSES[pickedCard.currentFace]?.name || pickedCard.currentFace} (Influence ${bestInf})`)
+            : "une carte du Cercle";
+
+        return {
+            title: `Tour ${state.turn} • Phase 2 — Prendre 1 carte dans le Cercle`,
+            text: "Touchez l'une des cartes dorées du Cercle. L'influence d'un Noble vaut le nombre de cartes de la même Maison dans le Cercle (1 à 4).",
+            hint: `Coup conseillé : prenez ${pickedLabel}. Si vous prenez un Mercenaire, il vaut 0 d'influence mais comptera pour la Maison choisie en fin de partie.`,
+            recommendedCourtIndices: bestIdx >= 0 ? [bestIdx] : []
+        };
+    }
+
+    return null;
+}
+
+function toggleTutorialHint() {
+    if (!state) return;
+    state.tutorialHintVisible = !state.tutorialHintVisible;
+    renderTutorialUI();
+}
+
+function finishTutorialNow() {
+    if (!state || !isTutorialMode()) return;
+    if (botTurnTimeout) {
+        clearTimeout(botTurnTimeout);
+        botTurnTimeout = null;
+    }
+    state.tutorialActive = false;
+    renderTutorialUI();
+    if (typeof triggerEndGame === "function") {
+        triggerEndGame();
+    }
+}
+
+function exitTutorialToSetup() {
+    if (botTurnTimeout) {
+        clearTimeout(botTurnTimeout);
+        botTurnTimeout = null;
+    }
+    if (state) state.tutorialActive = false;
+    openGameSetupModal((config) => {
+        startFreshGame(config.gameMode, config.aiDifficulty, config.aiRollouts);
+        render();
+        if (!isHumanPlayer(state.currentPlayer)) {
+            setTimeout(() => playMCTSTurn(state.currentPlayer), 400);
+        }
+    });
+}
+
+function renderTutorialUI() {
+    const panel = document.getElementById('tutorial-guide-panel');
+    const dirTip = document.getElementById('tutorial-direction-tip');
+    const btnLeft = document.getElementById('btn-dir-left');
+    const btnRight = document.getElementById('btn-dir-right');
+
+    if (!panel) return;
+
+    if (!isTutorialMode() || !state || state.tutorialActive === false) {
+        panel.classList.add('hidden');
+        if (dirTip) dirTip.classList.add('hidden');
+        if (btnLeft) btnLeft.classList.remove('ring-2', 'ring-emerald-400');
+        if (btnRight) btnRight.classList.remove('ring-2', 'ring-emerald-400');
+        return;
+    }
+
+    const guide = getTutorialGuidance();
+    if (!guide) {
+        panel.classList.add('hidden');
+        return;
+    }
+
+    panel.classList.remove('hidden');
+    const titleEl = document.getElementById('tutorial-step-title');
+    const textEl = document.getElementById('tutorial-step-text');
+    const hintBox = document.getElementById('tutorial-hint-box');
+
+    if (titleEl) titleEl.textContent = guide.title;
+    if (textEl) textEl.textContent = guide.text;
+
+    if (hintBox) {
+        if (state.tutorialHintVisible && guide.hint) {
+            hintBox.textContent = guide.hint;
+            hintBox.classList.remove('hidden');
+        } else {
+            hintBox.classList.add('hidden');
+        }
+    }
+
+    if (dirTip) {
+        if (state.tutorialHintVisible && guide.recommendedDir) {
+            dirTip.textContent = guide.recommendedDir === 1
+                ? "Conseil : cliquez sur « DROITE ► » pour avancer vers la droite de la Cour."
+                : "Conseil : cliquez sur « ◄ GAUCHE » pour avancer vers la gauche de la Cour.";
+            dirTip.classList.remove('hidden');
+        } else {
+            dirTip.classList.add('hidden');
+        }
+    }
+
+    if (btnLeft && btnRight) {
+        btnLeft.classList.toggle('ring-2', Boolean(state.tutorialHintVisible && guide.recommendedDir === -1));
+        btnLeft.classList.toggle('ring-emerald-400', Boolean(state.tutorialHintVisible && guide.recommendedDir === -1));
+        btnRight.classList.toggle('ring-2', Boolean(state.tutorialHintVisible && guide.recommendedDir === 1));
+        btnRight.classList.toggle('ring-emerald-400', Boolean(state.tutorialHintVisible && guide.recommendedDir === 1));
+    }
+}
+
+function buildTutorialDeck() {
+    const baseDeck = generateDeck();
+
+    // Ordre souhaité des 15 nobles (par face visible au départ) + 1 mercenaire ('m')
+    const desiredStartOrder = [
+        'y', 'y', 'g', 'g', 'n', 's', 'b', 'r',
+        'm',
+        'y', 'g', 'n', 'b', 's', 'r'
+    ];
+
+    const remainingCards = [...baseDeck];
+    const orderedDeck = [];
+
+    for (const target of desiredStartOrder) {
+        if (target === 'm') {
+            const mercIdx = remainingCards.findIndex(c => c.isMercenary);
+            if (mercIdx !== -1) {
+                const [merc] = remainingCards.splice(mercIdx, 1);
+                merc.currentFace = 'm';
+                merc.influence = 0;
+                orderedDeck.push(merc);
+            }
+            continue;
+        }
+
+        // 1. Chercher une carte non-mercenary qui possède déjà `target` sur faceA ou faceB
+        let cardIdx = remainingCards.findIndex(
+            c => !c.isMercenary && (c.faceA === target || c.faceB === target)
+        );
+
+        // 2. Sinon prendre la première carte non-mercenary disponible
+        if (cardIdx === -1) {
+            cardIdx = remainingCards.findIndex(c => !c.isMercenary);
+        }
+
+        if (cardIdx !== -1) {
+            const [card] = remainingCards.splice(cardIdx, 1);
+            if (card.faceA === target || card.faceB === target) {
+                card.currentFace = target;
+            }
+            card.influence = 1;
+            orderedDeck.push(card);
+        }
+    }
+
+    // Ajouter les éventuelles cartes restantes pour garantir 16 cartes uniques exactes
+    while (remainingCards.length > 0) {
+        const extra = remainingCards.shift();
+        if (!extra.isMercenary) {
+            extra.influence = 1;
+        }
+        orderedDeck.push(extra);
+    }
+
+    return orderedDeck;
+}
+
+function startTutorialGame() {
+    if (onlineSession.enabled) {
+        leaveOnlineRoom();
+    }
+    if (botTurnTimeout) {
+        clearTimeout(botTurnTimeout);
+        botTurnTimeout = null;
+    }
+
+    currentGameMode = 'tutorial';
+    isProcessingClick = false;
+
+    const p1Name = getPlayerDisplayName(1, { gameMode: 'tutorial' });
+    const p2Name = getPlayerDisplayName(2, { gameMode: 'tutorial' });
+
+    state = {
+        gameId: 'tutorial_' + Date.now(),
+        gameMode: 'tutorial',
+        tutorialActive: true,
+        tutorialHintVisible: true,
+        turn: 1,
+        phase: 1,
+        court: buildTutorialDeck(),
+        firstPlayer: 1,
+        currentPlayer: 1,
+        bounds: { firstCardId: null, firstDir: 1, firstPlayerNum: null, secondCardId: null, secondPlayerNum: null },
+        circleCardIds: [],
+        powerTargetMode: null,
+        validTargetIds: null,
+        validTargetHouseKeys: null,
+        players: {
+            1: {
+                name: p1Name,
+                nobles: [],
+                discard: [],
+                mercenary: null,
+                seals: { g: 0, n: 0, y: 0, s: 0 }
+            },
+            2: {
+                name: p2Name,
+                nobles: [],
+                discard: [],
+                mercenary: null,
+                seals: { g: 0, n: 0, y: 0, s: 0 }
+            }
+        },
+        logs: ["Mode Tutoriel démarré : suivez les étapes guidées pour apprendre à jouer."],
+        aiRollouts: { 1: 15, 2: 15 },
+        aiDifficulty: { 1: 'beginner', 2: 'beginner' }
+    };
+
+    window.state = state;
+    if (typeof initMatchStats === "function") {
+        initMatchStats(state.court, 1);
+    }
+    hideActionBar();
+    syncPlayerLabelsInUI();
+    renderHousesReference();
+    updateOnlineBadge();
+    transitionTurn(1, 1);
 }
 
 // --- 1B. COUCHE RÉSEAU 1 VS 1 EN LIGNE (SUPABASE REALTIME) ---
@@ -157,7 +566,6 @@ async function joinOnlineRoom(roomCode, asHost = false, onStatusChange = null) {
             }
         })
         .on("broadcast", { event: "sync_state" }, ({ payload }) => {
-            console.log("[SYNC_STATE REÇU]", payload?.reason, "turn:", payload?.state?.turn, "phase:", payload?.state?.phase, "currentPlayer:", payload?.state?.currentPlayer);
             applyRemoteGameState(payload);
         })
         .subscribe(async (status) => {
@@ -185,14 +593,7 @@ async function joinOnlineRoom(roomCode, asHost = false, onStatusChange = null) {
 
 function broadcastGameState(reason = "MOVE") {
     const currentState = window.state || (typeof state !== "undefined" ? state : null);
-    if (!onlineSession.enabled || !onlineSession.channel || !currentState) {
-        console.warn("[BROADCAST IGNORÉ]", {
-            enabled: onlineSession.enabled,
-            hasChan: !!onlineSession.channel,
-            hasState: !!currentState
-        });
-        return;
-    }
+    if (!onlineSession.enabled || !onlineSession.channel || !currentState) return;
 
     window.state = currentState;
     if (typeof state !== "undefined") {
@@ -206,7 +607,6 @@ function broadcastGameState(reason = "MOVE") {
             event: "sync_state",
             payload: { reason, state: safeState }
         })
-        .then((res) => console.log("[BROADCAST OK]", reason, res))
         .catch((err) => console.error("[BROADCAST ERR]", err));
 }
 
@@ -220,6 +620,8 @@ function applyRemoteGameState(payload) {
 
     const nextState = JSON.parse(JSON.stringify(payload.state));
     nextState.gameMode = "online";
+    if (nextState.players?.[1]) nextState.players[1].name = getPlayerDisplayName(1, { gameMode: "online" });
+    if (nextState.players?.[2]) nextState.players[2].name = getPlayerDisplayName(2, { gameMode: "online" });
     nextState.powerTargetMode = null;
     nextState.onTargetSelectedCallback = null;
     pendingSectionIdx = null;
@@ -260,17 +662,6 @@ function applyRemoteGameState(payload) {
     }
 }
 
-function handlePlayerJoinedOnHost() {
-    if (!onlineSession.enabled || !onlineSession.isHost) return;
-    if (typeof startFreshGame === "function") {
-        startFreshGame("online");
-    }
-    if (typeof state !== "undefined" && state) {
-        window.state = state;
-    }
-    broadcastGameState("GAME_START");
-}
-
 function canLocalPlayerAct() {
     if (!onlineSession.enabled) return true;
     if (!state) return false;
@@ -291,6 +682,16 @@ function openGameSetupModal(onStartGame) {
     modal.id = 'game-setup-modal';
     modal.className = 'fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-2.5 md:p-4';
 
+    const initialRollouts1 = typeof getAiRollouts === "function"
+        ? getAiRollouts(1)
+        : (typeof state?.aiRollouts?.[1] === "number" ? state.aiRollouts[1] : 70);
+    const initialRollouts2 = typeof getAiRollouts === "function"
+        ? getAiRollouts(2)
+        : (typeof state?.aiRollouts?.[2] === "number" ? state.aiRollouts[2] : 70);
+
+    const tier1 = getDifficultyTierInfo(initialRollouts1);
+    const tier2 = getDifficultyTierInfo(initialRollouts2);
+
     modal.innerHTML = `
         <div class="w-full max-w-md rounded-2xl border border-stone-700 bg-stone-900 p-4 md:p-6 text-stone-100 shadow-2xl space-y-3.5 md:space-y-5 max-h-[92dvh] overflow-y-auto">
             <h2 class="text-lg md:text-xl font-bold text-amber-400 text-center">Configuration de la partie</h2>
@@ -300,43 +701,72 @@ function openGameSetupModal(onStartGame) {
                 <label class="block text-xs font-semibold uppercase tracking-wider text-stone-400">Mode de jeu</label>
                 <div class="grid grid-cols-2 gap-2" id="mode-selector">
                     <button type="button" data-mode="pve" class="mode-btn min-h-[42px] py-2 px-2 rounded-xl border border-amber-500 bg-amber-500/20 text-amber-300 text-xs font-bold cursor-pointer transition">
-                        Joueur vs IA
+                        Solo vs IA
                     </button>
                     <button type="button" data-mode="pvp" class="mode-btn min-h-[42px] py-2 px-2 rounded-xl border border-stone-700 bg-stone-800 text-stone-300 text-xs font-bold cursor-pointer transition hover:border-stone-500">
-                        1v1 Local (Écran)
+                        2 Joueurs local
                     </button>
                     <button type="button" data-mode="eve" class="mode-btn min-h-[42px] py-2 px-2 rounded-xl border border-stone-700 bg-stone-800 text-stone-300 text-xs font-bold cursor-pointer transition hover:border-stone-500">
-                        IA vs IA
+                        2 IA local
                     </button>
                     <button type="button" data-mode="online" class="mode-btn min-h-[42px] py-2 px-2 rounded-xl border border-stone-700 bg-stone-800 text-stone-300 text-xs font-bold cursor-pointer transition hover:border-stone-500">
-                        1v1 En ligne
+                        2 Joueurs En ligne
+                    </button>
+                    <button type="button" data-mode="tutorial" class="mode-btn col-span-2 min-h-[42px] py-2 px-3 rounded-xl border border-emerald-700/60 bg-emerald-950/50 text-emerald-300 text-xs font-bold cursor-pointer transition hover:border-emerald-500">
+                        🎓 Tutoriel guidé (Apprendre en jouant)
                     </button>
                 </div>
             </div>
 
-            <!-- Difficulté IA 1 (visible uniquement en IA vs IA) -->
-            <div id="ai1-level-group" class="space-y-1.5 hidden">
-                <label class="block text-xs font-semibold uppercase tracking-wider text-stone-400">Niveau IA (Joueur 1)</label>
-                <select id="ai1-level-select" class="w-full min-h-[40px] rounded-xl border border-stone-700 bg-stone-800 px-3 py-2 text-sm text-stone-100 focus:border-amber-500 focus:outline-none">
-                    <option value="beginner">Débutant (20 rollouts)</option>
-                    <option value="intermediate" selected>Intermédiaire (70 rollouts)</option>
-                    <option value="expert">Expert (150 rollouts)</option>
-                </select>
+            <!-- Slider Rollouts IA 1 (visible uniquement en 2 IA local) -->
+            <div id="ai1-level-group" class="space-y-2 hidden rounded-xl border border-stone-800 bg-stone-950/60 p-3">
+                <div class="flex items-center justify-between gap-2">
+                    <label for="ai1-rollouts-slider" class="text-xs font-semibold uppercase tracking-wider text-stone-400">Rollouts Robot 1</label>
+                    <div class="flex items-center gap-2">
+                        <span id="ai1-rollouts-value" class="font-mono text-xs font-bold text-amber-300">${initialRollouts1} rollouts</span>
+                        <span id="ai1-level-badge" class="text-[11px] font-bold px-2 py-0.5 rounded-full border ${tier1.badgeClass}">${tier1.label}</span>
+                    </div>
+                </div>
+                <input id="ai1-rollouts-slider" type="range" min="1" max="600" step="1" value="${initialRollouts1}"
+                    class="w-full accent-amber-500 cursor-pointer">
+                <div class="flex justify-between text-[10px] text-stone-500 font-mono">
+                    <span>1 (Novice)</span>
+                    <span>50</span>
+                    <span>150</span>
+                    <span>500</span>
+                    <span>600+ (Maître)</span>
+                </div>
             </div>
 
-            <!-- Difficulté IA 2 (visible en Joueur vs IA et IA vs IA) -->
-            <div id="ai2-level-group" class="space-y-1.5">
-                <label id="ai2-level-label" class="block text-xs font-semibold uppercase tracking-wider text-stone-400">Niveau de l'IA</label>
-                <select id="ai2-level-select" class="w-full min-h-[40px] rounded-xl border border-stone-700 bg-stone-800 px-3 py-2 text-sm text-stone-100 focus:border-amber-500 focus:outline-none">
-                    <option value="beginner">Débutant (20 rollouts)</option>
-                    <option value="intermediate" selected>Intermédiaire (70 rollouts)</option>
-                    <option value="expert">Expert (150 rollouts)</option>
-                </select>
+            <!-- Slider Rollouts IA 2 (visible en Solo vs IA et 2 IA local) -->
+            <div id="ai2-level-group" class="space-y-2 rounded-xl border border-stone-800 bg-stone-950/60 p-3">
+                <div class="flex items-center justify-between gap-2">
+                    <label id="ai2-level-label" for="ai2-rollouts-slider" class="text-xs font-semibold uppercase tracking-wider text-stone-400">Rollouts du Robot</label>
+                    <div class="flex items-center gap-2">
+                        <span id="ai2-rollouts-value" class="font-mono text-xs font-bold text-amber-300">${initialRollouts2} rollouts</span>
+                        <span id="ai2-level-badge" class="text-[11px] font-bold px-2 py-0.5 rounded-full border ${tier2.badgeClass}">${tier2.label}</span>
+                    </div>
+                </div>
+                <input id="ai2-rollouts-slider" type="range" min="1" max="600" step="1" value="${initialRollouts2}"
+                    class="w-full accent-amber-500 cursor-pointer">
+                <div class="flex justify-between text-[10px] text-stone-500 font-mono">
+                    <span>1 (Novice)</span>
+                    <span>50</span>
+                    <span>150</span>
+                    <span>500</span>
+                    <span>600+ (Maître)</span>
+                </div>
             </div>
 
-            <!-- Options 1v1 En ligne (Supabase Realtime) -->
+            <!-- Aperçu mode Tutoriel -->
+            <div id="tutorial-setup-info" class="hidden rounded-xl border border-emerald-700/60 bg-emerald-950/40 p-3 text-xs text-emerald-100 space-y-1">
+                <div class="font-bold text-emerald-300">Parcours d'initiation pas-à-pas</div>
+                <p class="text-stone-300 leading-relaxed">Découvrez comment tracer un Cercle, calculer l'influence (1 à 4), activer les pouvoirs des Maisons et compter vos points finaux avec des conseils visuels.</p>
+            </div>
+
+            <!-- Options 2 Joueurs En ligne (Supabase Realtime) -->
             <div id="online-room-group" class="space-y-2.5 hidden rounded-xl border border-stone-700 bg-stone-950/60 p-3 text-xs">
-                <div class="font-bold text-sky-400 uppercase tracking-wider">Salon 1v1 à distance (Supabase)</div>
+                <div class="font-bold text-sky-400 uppercase tracking-wider">Salon 2 Joueurs En ligne (Supabase)</div>
                 <input id="sb-url-input" type="text" placeholder="Supabase Project URL (https://xxx.supabase.co)" value="${ONLINE_CONFIG.supabaseUrl}"
                     class="w-full min-h-[38px] rounded-lg border border-stone-700 bg-stone-800 px-2.5 py-1.5 text-stone-100 focus:border-sky-400 focus:outline-none">
                 <input id="sb-key-input" type="password" placeholder="Supabase Publishable / Anon Key" value="${ONLINE_CONFIG.supabaseAnonKey}"
@@ -375,24 +805,52 @@ function openGameSetupModal(onStartGame) {
     const ai1Group = modal.querySelector('#ai1-level-group');
     const ai2Group = modal.querySelector('#ai2-level-group');
     const ai2Label = modal.querySelector('#ai2-level-label');
+    const ai1Slider = modal.querySelector('#ai1-rollouts-slider');
+    const ai2Slider = modal.querySelector('#ai2-rollouts-slider');
+    const ai1ValEl = modal.querySelector('#ai1-rollouts-value');
+    const ai2ValEl = modal.querySelector('#ai2-rollouts-value');
+    const ai1BadgeEl = modal.querySelector('#ai1-level-badge');
+    const ai2BadgeEl = modal.querySelector('#ai2-level-badge');
+    const tutorialInfo = modal.querySelector('#tutorial-setup-info');
     const onlineGroup = modal.querySelector('#online-room-group');
     const startBtn = modal.querySelector('#start-configured-game-btn');
     const lobbyStatus = modal.querySelector('#online-lobby-status');
 
+    const syncSliderDisplay = (sliderEl, valEl, badgeEl) => {
+        if (!sliderEl || !valEl || !badgeEl) return;
+        const count = Math.max(1, parseInt(sliderEl.value, 10) || 1);
+        const tier = getDifficultyTierInfo(count);
+        valEl.textContent = `${count} rollout${count > 1 ? 's' : ''}`;
+        badgeEl.textContent = tier.label;
+        badgeEl.className = `text-[11px] font-bold px-2 py-0.5 rounded-full border ${tier.badgeClass}`;
+    };
+
+    ai1Slider.addEventListener('input', () => syncSliderDisplay(ai1Slider, ai1ValEl, ai1BadgeEl));
+    ai2Slider.addEventListener('input', () => syncSliderDisplay(ai2Slider, ai2ValEl, ai2BadgeEl));
+
     const updateVisibility = () => {
         modeButtons.forEach(btn => {
             const active = btn.dataset.mode === selectedMode;
-            btn.className = active
-                ? 'mode-btn min-h-[42px] py-2 px-2 rounded-xl border border-amber-500 bg-amber-500/20 text-amber-300 text-xs font-bold cursor-pointer transition'
-                : 'mode-btn min-h-[42px] py-2 px-2 rounded-xl border border-stone-700 bg-stone-800 text-stone-300 text-xs font-bold cursor-pointer transition hover:border-stone-500';
+            if (btn.dataset.mode === 'tutorial') {
+                btn.className = active
+                    ? 'mode-btn col-span-2 min-h-[42px] py-2 px-3 rounded-xl border border-emerald-400 bg-emerald-500/25 text-emerald-200 text-xs font-bold cursor-pointer transition'
+                    : 'mode-btn col-span-2 min-h-[42px] py-2 px-3 rounded-xl border border-emerald-700/60 bg-emerald-950/50 text-emerald-300 text-xs font-bold cursor-pointer transition hover:border-emerald-500';
+            } else {
+                btn.className = active
+                    ? 'mode-btn min-h-[42px] py-2 px-2 rounded-xl border border-amber-500 bg-amber-500/20 text-amber-300 text-xs font-bold cursor-pointer transition'
+                    : 'mode-btn min-h-[42px] py-2 px-2 rounded-xl border border-stone-700 bg-stone-800 text-stone-300 text-xs font-bold cursor-pointer transition hover:border-stone-500';
+            }
         });
 
         const isOnline = selectedMode === 'online';
-        ai1Group.classList.toggle('hidden', isOnline || selectedMode !== 'eve');
-        ai2Group.classList.toggle('hidden', isOnline || selectedMode === 'pvp');
-        ai2Label.textContent = selectedMode === 'eve' ? 'Niveau IA (Joueur 2)' : "Niveau de l'IA";
+        const isTutorial = selectedMode === 'tutorial';
+        ai1Group.classList.toggle('hidden', isOnline || isTutorial || selectedMode !== 'eve');
+        ai2Group.classList.toggle('hidden', isOnline || isTutorial || selectedMode === 'pvp');
+        ai2Label.textContent = selectedMode === 'eve' ? 'Rollouts Robot 2' : 'Rollouts du Robot';
+        tutorialInfo.classList.toggle('hidden', !isTutorial);
         onlineGroup.classList.toggle('hidden', !isOnline);
         startBtn.classList.toggle('hidden', isOnline);
+        startBtn.textContent = isTutorial ? 'Démarrer le tutoriel' : 'Lancer la partie';
     };
 
     modeButtons.forEach(btn => {
@@ -441,11 +899,17 @@ function openGameSetupModal(onStartGame) {
     updateVisibility();
 
     startBtn.addEventListener('click', () => {
+        const rollouts1 = Math.max(1, parseInt(ai1Slider.value, 10) || 70);
+        const rollouts2 = Math.max(1, parseInt(ai2Slider.value, 10) || 70);
         const config = {
             gameMode: selectedMode,
+            aiRollouts: {
+                1: rollouts1,
+                2: rollouts2
+            },
             aiDifficulty: {
-                1: modal.querySelector('#ai1-level-select').value,
-                2: modal.querySelector('#ai2-level-select').value
+                1: getDifficultyTierInfo(rollouts1).key,
+                2: getDifficultyTierInfo(rollouts2).key
             }
         };
         modal.remove();
@@ -506,6 +970,7 @@ function transitionTurn(nextPhase, nextPlayerNum) {
         document.body.classList.add('ai-thinking');
         render();
 
+        const delay = isTutorialMode() ? 550 : 800;
         botTurnTimeout = setTimeout(() => {
             botTurnTimeout = null;
             if (state.gameOver || state.currentPlayer !== activePlayer) return;
@@ -515,12 +980,12 @@ function transitionTurn(nextPhase, nextPlayerNum) {
             } else if (typeof playBotTurn === "function") {
                 playBotTurn(activePlayer);
             }
-        }, 800);
+        }, delay);
     } else {
         isProcessingClick = onlineSession.enabled ? !canLocalPlayerAct() : false;
         document.body.classList.remove('ai-thinking');
         if (typeof addLog === "function") {
-            addLog(`C'est à ${state.players[activePlayer]?.name || `Joueur ${activePlayer}`} de jouer.`);
+            addLog(`C'est à ${getPlayerDisplayName(activePlayer)} de jouer.`);
         }
         render();
         if (onlineSession.enabled && typeof broadcastGameState === "function") {
@@ -530,11 +995,15 @@ function transitionTurn(nextPhase, nextPlayerNum) {
 }
 
 // --- 4. INITIALISATION ---
-function startFreshGame(modeOverride = null, aiDiffOverride = null) {
+function startFreshGame(modeOverride = null, aiDiffOverride = null, aiRolloutsOverride = null) {
     const resolvedMode = modeOverride || state?.gameMode || currentGameMode || 'pve';
 
+    if (resolvedMode === 'tutorial') {
+        startTutorialGame();
+        return;
+    }
+
     if (resolvedMode === 'online' && onlineSession?.enabled && (onlineSession?.myPlayerNum !== 1 && !onlineSession?.isHost)) {
-        console.log("[ONLINE] startFreshGame ignoré côté invité (en attente de l'hôte).");
         return;
     }
 
@@ -560,9 +1029,20 @@ function startFreshGame(modeOverride = null, aiDiffOverride = null) {
     const startingPlayer = Math.random() < 0.5 ? 1 : 2;
     currentGameMode = resolvedMode;
 
+    const resolvedRollouts = aiRolloutsOverride || state?.aiRollouts || { 1: 70, 2: 70 };
+    const resolvedDifficulty = aiDiffOverride || state?.aiDifficulty || {
+        1: getDifficultyTierInfo(resolvedRollouts[1] || 70).key,
+        2: getDifficultyTierInfo(resolvedRollouts[2] || 70).key
+    };
+
+    const p1Name = getPlayerDisplayName(1, { gameMode: resolvedMode, aiRollouts: resolvedRollouts });
+    const p2Name = getPlayerDisplayName(2, { gameMode: resolvedMode, aiRollouts: resolvedRollouts });
+
     state = {
         gameId: 'game_' + Date.now(),
         gameMode: resolvedMode,
+        tutorialActive: false,
+        tutorialHintVisible: false,
         turn: 1,
         phase: 1,
         court: deck,
@@ -575,27 +1055,23 @@ function startFreshGame(modeOverride = null, aiDiffOverride = null) {
         validTargetHouseKeys: null,
         players: {
             1: {
-                name: resolvedMode === 'online' ? "Joueur 1 (En ligne)" : "Joueur 1",
+                name: p1Name,
                 nobles: [],
                 discard: [],
                 mercenary: null,
                 seals: { g: 0, n: 0, y: 0, s: 0 }
             },
             2: {
-                name: resolvedMode === 'pve'
-                    ? "IA (Bot)"
-                    : (resolvedMode === 'online' ? "Joueur 2 (En ligne)" : "Joueur 2"),
+                name: p2Name,
                 nobles: [],
                 discard: [],
                 mercenary: null,
                 seals: { g: 0, n: 0, y: 0, s: 0 }
             }
         },
-        logs: [`Nouvelle partie démarrée. Tour 1.`],
-        aiDifficulty: aiDiffOverride || state?.aiDifficulty || {
-            1: 'intermediate',
-            2: 'intermediate'
-        }
+        logs: [`Nouvelle partie démarrée (${p1Name} vs ${p2Name}). Tour 1.`],
+        aiRollouts: resolvedRollouts,
+        aiDifficulty: resolvedDifficulty
     };
 
     window.state = state;
@@ -604,6 +1080,7 @@ function startFreshGame(modeOverride = null, aiDiffOverride = null) {
         initMatchStats(state.court, startingPlayer);
     }
     hideActionBar();
+    syncPlayerLabelsInUI();
     renderHousesReference();
     updateOnlineBadge();
     transitionTurn(1, startingPlayer);
@@ -614,9 +1091,10 @@ function restartGame() {
 }
 
 function isHumanPlayer(playerNum) {
-    if (!state || !state.gameMode) return playerNum === 1;
-    if (state.gameMode === 'pvp' || state.gameMode === 'online') return true;
-    if (state.gameMode === 'eve') return false;
+    const mode = state?.gameMode || currentGameMode || 'pve';
+    if (mode === 'pvp' || mode === 'online') return true;
+    if (mode === 'eve') return false;
+    if (mode === 'tutorial') return playerNum === 1;
     return playerNum === 1;
 }
 
@@ -659,7 +1137,7 @@ function confirmSectionDirection(dir) {
     pendingSectionIdx = null;
 
     const nextPlayer = actorNum === 1 ? 2 : 1;
-    addLog(`${state.players[actorNum]?.name || `Joueur ${actorNum}`} a posé la 1ère section (direction : ${dir === 1 ? 'Droite' : 'Gauche'}).`);
+    addLog(`${getPlayerDisplayName(actorNum)} a posé la 1ère section (direction : ${dir === 1 ? 'Droite' : 'Gauche'}).`);
     if (onlineSession.enabled && typeof broadcastGameState === "function") {
         broadcastGameState("FIRST_BOUND");
     }
@@ -685,7 +1163,7 @@ function confirmSecondSection(idx) {
     state.bounds.secondPlayerNum = actorNum;
     pendingSectionIdx = null;
 
-    addLog(`${state.players[actorNum]?.name || `Joueur ${actorNum}`} a fermé la section.`);
+    addLog(`${getPlayerDisplayName(actorNum)} a fermé la section.`);
     formCircleAndStartPhase2();
 }
 
@@ -724,7 +1202,7 @@ function formCircleAndStartPhase2() {
     }
 
     state.phase = 2;
-    addLog(`Le Cercle est formé (${state.circleCardIds.length} cartes). ${state.players[state.firstPlayer].name} commence la Phase 2.`);
+    addLog(`Le Cercle est formé (${state.circleCardIds.length} cartes). ${getPlayerDisplayName(state.firstPlayer)} commence la Phase 2.`);
     transitionTurn(2, state.firstPlayer);
 }
 
@@ -781,7 +1259,6 @@ function handleCardClick(cardOrIdx) {
         clickedCard = state.court[cardIdx];
     }
 
-    // --- INTERCEPTION DU MODE POUVOIR ---
     if (state.powerTargetMode) {
         if (!clickedCard) return;
 
@@ -798,13 +1275,13 @@ function handleCardClick(cardOrIdx) {
         return;
     }
 
-    // Phase normale
     if (state.phase === 1) {
         if (state.bounds.firstCardId === null) {
             pendingSectionIdx = cardIdx;
             const modal = document.getElementById('section-direction-modal');
             if (modal) {
                 modal.classList.remove('hidden');
+                renderTutorialUI();
             } else {
                 confirmSectionDirection(1);
             }
@@ -833,14 +1310,14 @@ function handleCardClick(cardOrIdx) {
 
         if (clickedCard.isMercenary) {
             state.players[actorNum].mercenary = clickedCard;
-            addLog(`${state.players[actorNum]?.name || `Joueur ${actorNum}`} a pris le Mercenaire.`);
+            addLog(`${getPlayerDisplayName(actorNum)} a pris le Mercenaire.`);
             if (onlineSession.enabled && typeof broadcastGameState === "function") {
                 broadcastGameState("PICK_MERCENARY");
             }
             handlePhase2TurnProgression(actorNum);
         } else {
             state.players[actorNum].nobles.push(clickedCard);
-            addLog(`${state.players[actorNum]?.name || `Joueur ${actorNum}`} a pris un noble ${HOUSES[clickedCard.currentFace].name} (Influence : ${influence}).`);
+            addLog(`${getPlayerDisplayName(actorNum)} a pris un noble ${HOUSES[clickedCard.currentFace].name} (Influence : ${influence}).`);
 
             applyHousePower(actorNum, clickedCard, influence, () => {
                 render();
@@ -1206,27 +1683,41 @@ function triggerSilverSuperPower(playerNum, callback) {
                 noble.influence = Math.min(4, (noble.influence || 1) + 1);
             }
         });
-        addLog("Super-pouvoir Argent activé (IA).");
+        addLog(`Super-pouvoir Argent activé (${getPlayerDisplayName(playerNum)}).`);
         render();
         if (callback) callback();
     }
 }
 
-function getPlayerHouseScores(playerNum) {
-    const houses = ['g', 'y', 'n', 'b', 's'];
-    const result = {};
+function getEffectiveNobleHouse(noble) {
+    if (!noble) return null;
+    return noble.assignedHouse || noble.blueTargetHouse || noble.currentFace || null;
+}
 
-    houses.forEach((h) => {
-        if (h === 'b' && typeof getPlayerBlueScore === "function") {
-            result[h] = getPlayerBlueScore(playerNum);
-        } else if (typeof getPlayerHouseScore === "function") {
-            result[h] = getPlayerHouseScore(playerNum, h);
-        } else {
-            const nobles = state?.players?.[playerNum]?.nobles || [];
-            result[h] = nobles
-                .filter(n => n && n.currentFace === h)
-                .reduce((sum, n) => sum + (n.influence || 1), 0);
+function getPlayerHouseScores(playerNum) {
+    const result = { g: 0, y: 0, n: 0, r: 0, b: 0, s: 0 };
+    const nobles = Array.isArray(state?.players?.[playerNum]?.nobles)
+        ? state.players[playerNum].nobles
+        : [];
+
+    const validNobles = nobles.filter(n => n && !n.isMercenary || (n && n.currentFace && n.currentFace !== 'm'));
+
+    // Compter combien de cartes possède le joueur dans chaque maison
+    const countByHouse = {};
+    validNobles.forEach(n => {
+        const h = getEffectiveNobleHouse(n);
+        if (h) {
+            countByHouse[h] = (countByHouse[h] || 0) + 1;
         }
+    });
+
+    // Calculer les points réels (Influence × Nombre de cartes de la même maison) pour chaque maison
+    validNobles.forEach(n => {
+        const h = getEffectiveNobleHouse(n);
+        if (!h || !(h in result)) return;
+        const houseCount = countByHouse[h] || 1;
+        const inf = Number(n.influence) || 0;
+        result[h] += inf * houseCount;
     });
 
     return result;
@@ -1422,7 +1913,7 @@ function assignMercenaryToHouse(playerNum, callback) {
 
         const houseName = HOUSES[bestHouse]?.name || bestHouse;
         if (typeof addLog === "function") {
-            addLog(`IA (J${playerNum}) : Assigne son Mercenaire à la maison ${houseName}.`);
+            addLog(`${getPlayerDisplayName(playerNum)} : Assigne son Mercenaire à la maison ${houseName}.`);
         }
         if (typeof render === "function") render();
         if (typeof callback === "function") callback();
@@ -1476,7 +1967,7 @@ function triggerYellowSuperPower(playerNum, callback) {
             });
 
             player.discard = player.discard.filter(c => !discardedYellows.includes(c));
-            addLog(`Super-pouvoir Jaune (Joueur ${playerNum}) : ${discardedYellows.length} noble(s) jaune(s) récupéré(s) de la défausse avec 1 d'influence.`);
+            addLog(`Super-pouvoir Jaune (${getPlayerDisplayName(playerNum)}) : ${discardedYellows.length} noble(s) jaune(s) récupéré(s) de la défausse avec 1 d'influence.`);
             render();
         }
     }
@@ -1496,7 +1987,7 @@ function triggerGreenSuperPower(playerNum, callback) {
                 card.influence = Math.min(4, (card.influence || 1) + 1);
             });
 
-            addLog(`Super-pouvoir Vert (Joueur ${playerNum}) : +1 d'influence sur ${greenNobles.length} noble(s) vert(s).`);
+            addLog(`Super-pouvoir Vert (${getPlayerDisplayName(playerNum)}) : +1 d'influence sur ${greenNobles.length} noble(s) vert(s).`);
             render();
         }
     }
@@ -1520,7 +2011,7 @@ function triggerBlackSuperPower(playerNum, callback) {
         enableDirectCardTargetSelection('black_superpower', "Super-pouvoir Noir : Touchez un de vos nobles à retourner (ou Terminer).", (chosenCard) => {
             if (chosenCard && validIds.includes(chosenCard.id)) {
                 chosenCard.currentFace = chosenCard.currentFace === chosenCard.faceA ? chosenCard.faceB : chosenCard.faceA;
-                addLog(`Super-pouvoir Noir (Joueur ${playerNum}) : Noble retourné en ${HOUSES[chosenCard.currentFace].name}.`);
+                addLog(`Super-pouvoir Noir (${getPlayerDisplayName(playerNum)}) : Noble retourné en ${HOUSES[chosenCard.currentFace].name}.`);
                 render();
             }
             hideActionBar();
@@ -1549,10 +2040,10 @@ function triggerBlackSuperPower(playerNum, callback) {
         if (bestCard) {
             bestCard.currentFace = bestCard.currentFace === bestCard.faceA ? bestCard.faceB : bestCard.faceA;
             const backFace = getBackFaceHouse(bestCard);
-            addLog(`Super-pouvoir Noir (IA) : L'IA retourne un noble ${HOUSES[backFace].name} en ${HOUSES[bestCard.currentFace].name}.`);
+            addLog(`Super-pouvoir Noir (${getPlayerDisplayName(playerNum)}) : Retourne un noble ${HOUSES[backFace].name} en ${HOUSES[bestCard.currentFace].name}.`);
             render();
         } else {
-            addLog("Super-pouvoir Noir (IA) : L'IA choisit de ne retourner aucun noble.");
+            addLog(`Super-pouvoir Noir (${getPlayerDisplayName(playerNum)}) : Choisit de ne retourner aucun noble.`);
         }
 
         callback();
@@ -1635,7 +2126,7 @@ function triggerRedEndGamePower(playerNum, callback) {
         });
 
         if (flippedCount >= 2) {
-            addLog("Super-pouvoir des Loups Rouges activé (IA) : +1 d'influence sur les rouges.");
+            addLog(`Super-pouvoir des Loups Rouges activé (${getPlayerDisplayName(playerNum)}) : +1 d'influence sur les rouges.`);
             player.nobles.forEach(n => {
                 if (!n.isMercenary && (n.faceA === 'r' || n.faceB === 'r')) {
                     n.influence = Math.min(4, (n.influence || 1) + 1);
@@ -1802,6 +2293,7 @@ function triggerBlueEndGamePower(playerNum, callback) {
     }
 
     const courtIds = courtCandidates.map(c => c.id);
+    const actorName = getPlayerDisplayName(playerNum);
 
     const finishHumanPick = (chosenCard, selectedHouse = null) => {
         const originalFace = chosenCard.visualFace || chosenCard.currentFace;
@@ -1819,7 +2311,7 @@ function triggerBlueEndGamePower(playerNum, callback) {
         if (selectedHouse) {
             const targetName = getHouseLabel(selectedHouse);
             if (typeof addLog === "function") {
-                addLog(`Superpouvoir Bleu (Joueur ${playerNum}) : Carte récupérée et placée en ${targetName}.`);
+                addLog(`Superpouvoir Bleu (${actorName}) : Carte récupérée et placée en ${targetName}.`);
             }
             const conversionLabel = selectedHouse !== originalFace
                 ? `${originalName} ➔ ${targetName}`
@@ -1829,7 +2321,7 @@ function triggerBlueEndGamePower(playerNum, callback) {
             }
         } else {
             if (typeof addLog === "function") {
-                addLog(`Pouvoir Bleu (Joueur ${playerNum}) : ${originalName} (Inf. ${cardInf}) récupérée depuis la Cour.`);
+                addLog(`Pouvoir Bleu (${actorName}) : ${originalName} (Inf. ${cardInf}) récupérée depuis la Cour.`);
             }
             if (typeof recordTurnPowerDetail === "function") {
                 recordTurnPowerDetail(state.turn, playerNum, `Prend ${originalName} (Inf. ${cardInf})`, null);
@@ -1870,8 +2362,10 @@ function finalizeEndGameScoring() {
     render();
     const s1 = calculateScore(1);
     const s2 = calculateScore(2);
-    const winner = s1 > s2 ? "Joueur 1 remporte la partie !" : s2 > s1 ? "Joueur 2 / IA remporte la partie !" : "Égalité parfaite !";
-    addLog(`Fin de partie — J1 : ${s1} pts | J2 : ${s2} pts. ${winner}`);
+    const name1 = getPlayerDisplayName(1);
+    const name2 = getPlayerDisplayName(2);
+    const winner = s1 > s2 ? `${name1} remporte la partie !` : s2 > s1 ? `${name2} remporte la partie !` : "Égalité parfaite !";
+    addLog(`Fin de partie — ${name1} : ${s1} pts | ${name2} : ${s2} pts. ${winner}`);
     showEndGameModal(s1, s2);
     if (typeof broadcastGameState === "function") broadcastGameState("GAME_OVER");
 }
@@ -2006,6 +2500,9 @@ function renderPlayerDiscardColumn(playerNum, slotId, countId) {
 function render() {
     if (!state) return;
 
+    syncPlayerLabelsInUI();
+    renderTutorialUI();
+
     const turnEl = document.getElementById('turn-display');
     const p1ScoreEl = document.getElementById('p1-score');
     const p2ScoreEl = document.getElementById('p2-score');
@@ -2017,12 +2514,13 @@ function render() {
         ? isHumanPlayer(state.currentPlayer)
         : state.currentPlayer === 1;
     const localCanAct = canLocalPlayerAct();
-    const canHumanInteract = (isCurrentHuman && localCanAct && !isProcessingClick);
+    const canHumanInteract = state.powerTargetMode
+        ? (!isProcessingClick && (typeof canLocalPlayerAct === "function" ? (canLocalPlayerAct() || state.powerTargetMode === 'blue_power') : true))
+        : (isCurrentHuman && localCanAct && !isProcessingClick);
 
     const statusBar = document.getElementById('status-bar');
-    if (statusBar) {
-        const activePlayerObj = state.players?.[state.currentPlayer];
-        const activeName = activePlayerObj?.name || `Joueur ${state.currentPlayer}`;
+    if (statusBar && !state.powerTargetMode) {
+        const activeName = getPlayerDisplayName(state.currentPlayer);
         const waitingSuffix = (onlineSession.enabled && !localCanAct) ? " — En attente de l'adversaire…" : "";
         if (state.phase === 1) {
             const step = state.bounds.firstCardId === null ? "Première Section" : "Seconde Section (Fermeture)";
@@ -2033,6 +2531,13 @@ function render() {
             statusBar.innerText = `Résolution fin de partie${waitingSuffix}`;
         }
     }
+
+    const tutorialGuide = getTutorialGuidance();
+    const recommendedSet = new Set(
+        (isTutorialMode() && state.tutorialHintVisible && Array.isArray(tutorialGuide?.recommendedCourtIndices))
+            ? tutorialGuide.recommendedCourtIndices
+            : []
+    );
 
     const courtContainer = document.getElementById('court-container');
     if (!courtContainer) return;
@@ -2067,12 +2572,14 @@ function render() {
         const isSecondBound = currentSecondIdx === idx;
         const isInCircle = state.circleCardIds && state.circleCardIds.includes(card.id);
         const isPreviewFirstTwo = previewSectionIndices.has(idx);
+        const isRecommended = recommendedSet.has(idx);
 
         const marginClass = idx > 0 ? "-ml-7 md:-ml-12" : "";
         const circleHighlight = ((state.phase === 2 && isInCircle) || isPreviewFirstTwo)
             ? "ring-4 ring-amber-400 -translate-y-2 md:-translate-y-3 z-20"
             : "";
         const boundHighlight = (isFirstBound || isSecondBound) ? "ring-4 ring-sky-400" : "";
+        const tutorialHintClass = isRecommended ? "tutorial-hint-card" : "";
         let isSelectable = false;
 
         if (state.powerTargetMode) {
@@ -2094,12 +2601,12 @@ function render() {
             ? "cursor-pointer hover:scale-105 hover:z-30"
             : "pointer-events-none opacity-80 cursor-not-allowed";
 
-        // cardEl.className = `court-card relative w-16 h-24 md:w-28 md:h-44 rounded-xl border-2 ${house.color} shadow-lg overflow-hidden flex flex-col justify-between p-1 md:p-2 select-none flex-shrink-0 transition-all duration-200 ${marginClass} ${circleHighlight} ${boundHighlight} ${lockClass}`;
-        cardEl.className = `court-card relative w-12 h-20 md:w-28 md:h-44 rounded-lg md:rounded-xl border-2 ${house.color} shadow-lg overflow-hidden flex flex-col justify-between p-0.5 md:p-2 select-none flex-shrink-0 transition-all duration-200 ${marginClass} ${circleHighlight} ${boundHighlight} ${lockClass}`;
+        cardEl.className = `court-card relative w-12 h-20 md:w-28 md:h-44 rounded-lg md:rounded-xl border-2 ${house.color} shadow-lg overflow-hidden flex flex-col justify-between p-0.5 md:p-2 select-none flex-shrink-0 transition-all duration-200 ${marginClass} ${circleHighlight} ${boundHighlight} ${tutorialHintClass} ${lockClass}`;
         cardEl.innerHTML = `
             <img src="${imgPath}" alt="${house.name}" class="absolute inset-0 w-full h-full object-cover z-0" onerror="this.style.display='none'">
             ${isFirstBound ? `<span class="relative z-10 bg-sky-600 text-white text-[8px] md:text-[9px] px-1 rounded text-center leading-tight">Sec 1 (${dir === 1 ? '➔' : '◄'})</span>` : ''}
             ${isSecondBound ? '<span class="relative z-10 bg-sky-600 text-white text-[8px] md:text-[9px] px-1 rounded text-center leading-tight">Sec 2</span>' : ''}
+            ${isRecommended ? '<span class="relative z-10 mt-auto bg-emerald-500 text-stone-950 font-extrabold text-[8px] md:text-[9px] px-1 rounded text-center leading-tight">Conseil</span>' : ''}
         `;
 
         if (isSelectable) {
@@ -2223,7 +2730,7 @@ function enableDirectCardTargetSelection(mode, promptText, callback, validIds = 
 
 window.onload = () => {
     openGameSetupModal((config) => {
-        startFreshGame(config.gameMode, config.aiDifficulty);
+        startFreshGame(config.gameMode, config.aiDifficulty, config.aiRollouts);
         render();
 
         if (!isHumanPlayer(state.currentPlayer)) {
@@ -2866,7 +3373,7 @@ function playMCTSTurn(playerNum, numRollouts = getAiRollouts(playerNum)) {
                 state.bounds.firstDir = bestChoice.dir;
                 state.bounds.firstPlayerNum = playerNum;
                 if (typeof addLog === "function") {
-                    addLog(`J${playerNum} : Pose 1ère section (Carte #${bestChoice.cardId}, dir ${bestChoice.dir}).`);
+                    addLog(`${getPlayerDisplayName(playerNum)} : Pose 1ère section (Carte #${bestChoice.cardId}, dir ${bestChoice.dir}).`);
                 }
                 if (typeof transitionTurn === "function") {
                     transitionTurn(1, playerNum === 1 ? 2 : 1);
@@ -2903,7 +3410,7 @@ function playMCTSTurn(playerNum, numRollouts = getAiRollouts(playerNum)) {
         if (bestCard.isMercenary) {
             state.players[playerNum].mercenary = bestCard;
             if (typeof addLog === "function") {
-                addLog(`J${playerNum} : Prend le Mercenaire.`);
+                addLog(`${getPlayerDisplayName(playerNum)} : Prend le Mercenaire.`);
             }
             if (typeof handlePhase2TurnProgression === "function") {
                 handlePhase2TurnProgression(playerNum);
@@ -2915,7 +3422,7 @@ function playMCTSTurn(playerNum, numRollouts = getAiRollouts(playerNum)) {
                 : bestCard.currentFace;
             const backFace = getBackFaceHouse(bestCard);
             if (typeof addLog === "function") {
-                addLog(`J${playerNum} : Prend ${houseName} (Influence : ${inf}) (verso : ${HOUSES[backFace].name}).`);
+                addLog(`${getPlayerDisplayName(playerNum)} : Prend ${houseName} (Influence : ${inf}) (verso : ${HOUSES[backFace].name}).`);
             }
 
             const canUsePower = typeof applyHousePower === "function"
@@ -2932,7 +3439,7 @@ function playMCTSTurn(playerNum, numRollouts = getAiRollouts(playerNum)) {
                 });
             } else {
                 if (typeof addLog === "function") {
-                    addLog(`J${playerNum} : Passe le pouvoir de ${houseName}.`);
+                    addLog(`${getPlayerDisplayName(playerNum)} : Passe le pouvoir de ${houseName}.`);
                 }
                 if (typeof handlePhase2TurnProgression === "function") {
                     handlePhase2TurnProgression(playerNum);
@@ -3109,6 +3616,9 @@ function isFirstCardTakenOfGame(gameState) {
 }
 
 function getAiRollouts(playerNum) {
+    if (typeof state?.aiRollouts?.[playerNum] === "number" && !Number.isNaN(state.aiRollouts[playerNum])) {
+        return Math.max(1, state.aiRollouts[playerNum]);
+    }
     const levelKey = state?.aiDifficulty?.[playerNum] || 'intermediate';
     return AI_LEVELS[levelKey]?.rollouts || 70;
 }
@@ -3120,7 +3630,7 @@ function applyAIGreenPower(playerNum, player, targets, onComplete) {
 
     if (validTargets.length === 0) {
         if (typeof addLog === "function") {
-            addLog("IA : Aucune cible valide (< 4 influence) pour le pouvoir Vert.");
+            addLog(`${getPlayerDisplayName(playerNum)} : Aucune cible valide (< 4 influence) pour le pouvoir Vert.`);
             recordTurnPowerDetail(state.turn, playerNum, "Aucune cible valide (< 4 inf.)");
         }
         if (typeof render === "function") render();
@@ -3189,7 +3699,7 @@ function applyAIGreenPower(playerNum, player, targets, onComplete) {
 
     if (typeof addLog === "function") {
         const backface = getBackFaceHouse(bestTarget);
-        addLog(`L'IA applique +1 influence sur ${bestTarget.currentFace}/${HOUSES[backface].name} (désormais à ${bestTarget.influence}).`);
+        addLog(`${getPlayerDisplayName(playerNum)} applique +1 influence sur ${bestTarget.currentFace}/${HOUSES[backface].name} (désormais à ${bestTarget.influence}).`);
     }
 
     if (typeof render === "function") render();
@@ -3209,7 +3719,7 @@ function applyAIYellowPower(playerNum, player, card, pointsToDistribute, onCompl
 
     const passPower = () => {
         if (typeof addLog === "function") {
-            addLog(`IA (${player?.name || `Joueur ${playerNum}`}) : Passe le pouvoir Jaune.`);
+            addLog(`${getPlayerDisplayName(playerNum)} : Passe le pouvoir Jaune.`);
         }
         if (typeof recordTurnPowerDetail === "function") {
             recordTurnPowerDetail(state.turn, playerNum, "Pouvoir Jaune passé (noble conservé)");
@@ -3332,7 +3842,7 @@ function applyAIYellowPower(playerNum, player, card, pointsToDistribute, onCompl
     const summary = boostedDetails.length > 0 ? ` : ${boostedDetails.join(", ")}` : "";
 
     if (typeof addLog === "function") {
-        addLog(`L'IA a défaussé un Lion d'Or pour redistribuer son influence${summary}.`);
+        addLog(`${getPlayerDisplayName(playerNum)} a défaussé un Lion d'Or pour redistribuer son influence${summary}.`);
     }
     if (typeof recordTurnPowerDetail === "function") {
         recordTurnPowerDetail(state.turn, playerNum, `Défausse Lion d'Or${summary}`);
@@ -3372,7 +3882,7 @@ function applyAIBlackPower(playerNum, player, onComplete) {
     if (flippableNobles.length === 0) {
         if (typeof addLog === "function") {
             recordTurnPowerDetail(state.turn, playerNum, "Aucun noble retournable");
-            addLog(`IA (${player?.name || `Joueur ${playerNum}`}) : Aucun noble retournable pour le pouvoir Noir.`);
+            addLog(`${getPlayerDisplayName(playerNum)} : Aucun noble retournable pour le pouvoir Noir.`);
         }
         grantBlackSeal(player, true);
         if (typeof render === "function") render();
@@ -3440,7 +3950,7 @@ function applyAIBlackPower(playerNum, player, onComplete) {
     const inf = bestNoble.influence || 1;
 
     if (typeof addLog === "function") {
-        addLog(`L'IA a retourné un noble (${beforeFaceName} ➔ ${afterFaceName}, influence ${inf}).`);
+        addLog(`${getPlayerDisplayName(playerNum)} a retourné un noble (${beforeFaceName} ➔ ${afterFaceName}, influence ${inf}).`);
     }
 
     recordTurnPowerDetail(state.turn, playerNum, `Retourne ${beforeFaceName} ➔ ${afterFaceName}`);
@@ -3452,6 +3962,7 @@ function applyAIBlackPower(playerNum, player, onComplete) {
 
 function applyAIBluePower(playerNum, blueNoblesCount, hasSuperPower, callback) {
     const courtCards = Array.isArray(state?.court) ? state.court.filter(Boolean) : [];
+    const actorName = getPlayerDisplayName(playerNum);
 
     const getHouseName = (faceKey) => {
         if (!faceKey) return "Inconnue";
@@ -3462,7 +3973,7 @@ function applyAIBluePower(playerNum, blueNoblesCount, hasSuperPower, callback) {
 
     if (courtCards.length === 0) {
         if (typeof addLog === "function") {
-            addLog(`IA (Joueur ${playerNum}) : Aucune carte disponible dans la Cour pour le pouvoir Bleu.`);
+            addLog(`${actorName} : Aucune carte disponible dans la Cour pour le pouvoir Bleu.`);
         }
         if (typeof render === "function") render();
         if (typeof callback === "function") callback();
@@ -3553,10 +4064,10 @@ function applyAIBluePower(playerNum, blueNoblesCount, hasSuperPower, callback) {
             const conversionDetail = bestHouse && bestHouse !== bestCard.currentFace
                 ? `${originalHouseName} ➔ ${targetHouseName}`
                 : targetHouseName;
-            addLog(`Superpouvoir Bleu (IA) : L'IA récupère ${conversionDetail} (influence ${cardInf}) depuis la Cour.`);
+            addLog(`Superpouvoir Bleu (${actorName}) : Récupère ${conversionDetail} (influence ${cardInf}) depuis la Cour.`);
             recordTurnPowerDetail(state.turn, playerNum, `Prend ${conversionDetail} (Inf. ${cardInf})`, 'b');
         } else {
-            addLog(`Pouvoir Bleu (IA) : L'IA récupère ${originalHouseName} (influence ${cardInf}) depuis la Cour.`);
+            addLog(`Pouvoir Bleu (${actorName}) : Récupère ${originalHouseName} (influence ${cardInf}) depuis la Cour.`);
             recordTurnPowerDetail(state.turn, playerNum, `Prend ${originalHouseName} (Inf. ${cardInf})`, null);
         }
     }
@@ -3568,15 +4079,16 @@ function applyAIBluePower(playerNum, blueNoblesCount, hasSuperPower, callback) {
 function applyAISilverPower(playerNum, player, card, houseInf, distinctHouses, finishFn) {
     const currentInf = card.influence || 1;
     const targetInf = Math.min(4, Math.max(1, Number(houseInf) || 1));
+    const actorName = getPlayerDisplayName(playerNum);
 
     const applyInfluence = (newInf) => {
         if (newInf !== currentInf) {
             card.influence = newInf;
             if (typeof addLog === "function") {
-                addLog(`IA : Influence des Cerfs d'Argent ajustée à ${newInf} (au lieu de ${currentInf}).`);
+                addLog(`${actorName} : Influence des Cerfs d'Argent ajustée à ${newInf} (au lieu de ${currentInf}).`);
             }
         } else if (typeof addLog === "function") {
-            addLog(`IA : Influence normale (${currentInf}) conservée pour les Cerfs d'Argent.`);
+            addLog(`${actorName} : Influence normale (${currentInf}) conservée pour les Cerfs d'Argent.`);
         }
         recordTurnPowerDetail(
             state.turn,
@@ -3587,7 +4099,7 @@ function applyAISilverPower(playerNum, player, card, houseInf, distinctHouses, f
 
     if (!card || targetInf === currentInf) {
         if (typeof addLog === "function") {
-            addLog(`IA : Influence des Cerfs d'Argent déjà à ${currentInf}.`);
+            addLog(`${actorName} : Influence des Cerfs d'Argent déjà à ${currentInf}.`);
         }
         if (typeof finishFn === "function") finishFn();
         return;
@@ -3715,10 +4227,8 @@ function recordTurnPowerDetail(turnNumber, playerNum, detailText, triggeredSuper
 }
 
 function showEndGameModal(s1 = null, s2 = null) {
-    const p1 = state.players?.[1] || {};
-    const p2 = state.players?.[2] || {};
-    const p1Name = p1.name || "Joueur 1";
-    const p2Name = p2.name || "Joueur 2";
+    const p1Name = getPlayerDisplayName(1);
+    const p2Name = getPlayerDisplayName(2);
 
     const score1 = s1 !== null
         ? s1
@@ -3829,7 +4339,7 @@ function showEndGameModal(s1 = null, s2 = null) {
             render();
         } else if (typeof openGameSetupModal === "function") {
             openGameSetupModal((config) => {
-                startFreshGame(config.gameMode, config.aiDifficulty);
+                startFreshGame(config.gameMode, config.aiDifficulty, config.aiRollouts);
                 render();
                 if (!isHumanPlayer(state.currentPlayer)) {
                     setTimeout(() => playMCTSTurn(state.currentPlayer), 400);
@@ -3866,8 +4376,8 @@ function renderEndGameSummaryHTML() {
     const c = stats.initialCourtCounts;
     const p1 = state.players?.[1] || {};
     const p2 = state.players?.[2] || {};
-    const p1Name = p1.name || "Joueur 1";
-    const p2Name = p2.name || "Joueur 2";
+    const p1Name = getPlayerDisplayName(1);
+    const p2Name = getPlayerDisplayName(2);
 
     const firstPlayerNum = stats.firstPlayer ?? 1;
     const firstPlayerName = firstPlayerNum === 2 ? p2Name : p1Name;
@@ -3880,22 +4390,31 @@ function renderEndGameSummaryHTML() {
     const s1 = p1.seals || {};
     const s2 = p2.seals || {};
 
+    const formatPickCardLabel = (label) => {
+        if (!label) return "";
+        if (/mercenaire/i.test(label)) {
+            return label.replace(/\(inf\.\s*\d+\)/i, "(inf. 0)");
+        }
+        return label;
+    };
+
     const boolBadge = (val) => val
         ? `<span class="text-emerald-400 font-bold">Oui</span>`
         : `<span class="text-stone-500">Non</span>`;
 
     const sortedTurns = [...(stats.turns || [])].sort((a, b) => a.turn - b.turn);
+
     const turnRows = sortedTurns.map(t => `
         <tr class="border-b border-stone-700/70 hover:bg-stone-800/40">
             <td class="py-2 px-2 font-bold text-amber-400 text-center">T${t.turn}</td>
             <td class="py-2 px-2 text-center text-stone-200">${t.sectionSize} cartes</td>
             <td class="py-2 px-2 text-stone-100">
-                <div class="font-semibold">${t.picks[1].cardLabel}</div>
-                <div class="text-[11px] text-stone-400">${t.picks[1].powerDetail}</div>
+                <div class="font-semibold">${formatPickCardLabel(t.picks?.[1]?.cardLabel)}</div>
+                <div class="text-[11px] text-stone-400">${t.picks?.[1]?.powerDetail || ""}</div>
             </td>
             <td class="py-2 px-2 text-stone-100">
-                <div class="font-semibold">${t.picks[2].cardLabel}</div>
-                <div class="text-[11px] text-stone-400">${t.picks[2].powerDetail}</div>
+                <div class="font-semibold">${formatPickCardLabel(t.picks?.[2]?.cardLabel)}</div>
+                <div class="text-[11px] text-stone-400">${t.picks?.[2]?.powerDetail || ""}</div>
             </td>
         </tr>
     `).join("");
@@ -3930,6 +4449,7 @@ function renderEndGameSummaryHTML() {
                         <th class="py-1.5 px-2 text-stone-300">Noir</th>
                         <th class="py-1.5 px-2 text-sky-400">Bleu</th>
                         <th class="py-1.5 px-2 text-slate-300">Argent</th>
+                        <th class="py-1.5 px-2 text-rose-400">Rouge</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -3940,6 +4460,7 @@ function renderEndGameSummaryHTML() {
                         <td class="py-2 px-2 font-mono font-bold">${hs1.n}</td>
                         <td class="py-2 px-2 font-mono font-bold">${hs1.b}</td>
                         <td class="py-2 px-2 font-mono font-bold">${hs1.s}</td>
+                        <td class="py-2 px-2 font-mono font-bold">${hs1.r}</td>
                     </tr>
                     <tr>
                         <td class="py-2 px-2 text-left font-bold">${p2Name}</td>
@@ -3948,6 +4469,7 @@ function renderEndGameSummaryHTML() {
                         <td class="py-2 px-2 font-mono font-bold">${hs2.n}</td>
                         <td class="py-2 px-2 font-mono font-bold">${hs2.b}</td>
                         <td class="py-2 px-2 font-mono font-bold">${hs2.s}</td>
+                        <td class="py-2 px-2 font-mono font-bold">${hs2.r}</td>
                     </tr>
                 </tbody>
             </table>
@@ -4020,7 +4542,7 @@ function toggleGameLog() {
     if (!isHidden && typeof renderLogsFromState === 'function') {
         renderLogsFromState();
     }
-};
+}
 
 function switchPlayerTab(playerNum, tabName) {
     const card = document.querySelector(`.player-card[data-player="${playerNum}"]`);
@@ -4032,7 +4554,6 @@ function switchPlayerTab(playerNum, tabName) {
     });
 }
 
-// Synchronise automatiquement le compteur de défausse sur l'affichage ordinateur
 const syncDiscardCounts = () => {
     [1, 2].forEach((p) => {
         const src = document.getElementById(`p${p}-discard-count`);
@@ -4060,10 +4581,12 @@ function openHousePreview(houseCode) {
         const maxSeals = maxSealsConfig[houseCode] || 0;
         const p1 = state.players[1].seals[houseCode] || 0;
         const p2 = state.players[2].seals[houseCode] || 0;
+        const name1 = getPlayerDisplayName(1);
+        const name2 = getPlayerDisplayName(2);
 
         sealsBox.innerHTML = maxSeals > 0
-            ? `<span class="px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40">J1 : ${p1}/${maxSeals}</span>
-               <span class="px-2.5 py-1 rounded-full bg-blue-500/20 text-blue-300 border border-blue-500/40">IA : ${p2}/${maxSeals}</span>`
+            ? `<span class="px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40">${name1} : ${p1}/${maxSeals}</span>
+               <span class="px-2.5 py-1 rounded-full bg-blue-500/20 text-blue-300 border border-blue-500/40">${name2} : ${p2}/${maxSeals}</span>`
             : `<span class="text-stone-400">Aucun sceau sur cette maison</span>`;
     }
 
@@ -4077,7 +4600,13 @@ function closeHousePreview(event) {
 }
 
 document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') closeHousePreview();
+    if (e.key === 'Escape') {
+        closeHousePreview();
+        const rulesModal = document.getElementById('rules-modal');
+        if (rulesModal && !rulesModal.classList.contains('hidden')) {
+            rulesModal.classList.add('hidden');
+        }
+    }
 });
 
 function setLogVisibility(hidden) {

@@ -1,5 +1,5 @@
 /* ==========================================================================
-   1. COMMUN (animations, scrollbar, états globaux)
+   1. COMMUN (animations, scrollbar, états globaux, tutoriel)
    ========================================================================== */
 html, body {
     touch-action: manipulation;
@@ -19,6 +19,12 @@ html, body {
 .court-card:hover {
     transform: translateY(-8px) scale(1.05);
     z-index: 30 !important;
+}
+
+.court-card.tutorial-hint-card {
+    box-shadow: 0 0 0 3px #34d399, 0 0 18px rgba(52, 211, 153, 0.65);
+    transform: translateY(-6px);
+    z-index: 25 !important;
 }
 
 .court-card.highlight-target {
@@ -166,7 +172,6 @@ body.hide-log .game-aside {
    Colonne centrale (Top + Joueurs + Cour) | Colonne Maisons à droite | Log
    ========================================================================== */
 @media (orientation: landscape) and (max-height: 520px) {
-    /* 1. Grille principale : haut compact, joueurs équilibrés, cour maîtrisée */
     .game-layout {
         display: grid;
         grid-template-columns: minmax(0, 1fr) 8.2rem 10.5rem;
@@ -190,7 +195,6 @@ body.hide-log .game-aside {
             "court   houses";
     }
 
-    /* 2. En-tête et barre de statut */
     .game-top {
         display: flex !important;
         flex-direction: column !important;
@@ -224,7 +228,6 @@ body.hide-log .game-aside {
         line-height: 1.1 !important;
     }
 
-    /* 3. Zones joueurs (Nobles en ligne horizontale triée, sans contour excédentaire) */
     .players-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
         gap: 0.25rem !important;
@@ -266,7 +269,6 @@ body.hide-log .game-aside {
         gap: 0 !important;
     }
 
-    /* Neutralise le regroupement vertical par couleur et supprime les cadres/contours inutiles */
     #p1-nobles > div,
     #p2-nobles > div {
         display: flex !important;
@@ -317,7 +319,6 @@ body.hide-log .game-aside {
         margin-top: 0 !important;
     }
 
-    /* 4. Colonne verticale des Maisons à droite (2 cartes par ligne) */
     .houses-aside.houses-box {
         height: 100% !important;
         overflow-y: auto !important;
@@ -358,7 +359,6 @@ body.hide-log .game-aside {
         padding: 0.1rem 0.22rem !important;
     }
 
-    /* 5. Cour ajustée sans bande vide en bas */
     .court-box {
         display: block !important;
         height: auto !important;
@@ -399,7 +399,6 @@ body.hide-log .game-aside {
         margin-left: 0 !important;
     }
 
-    /* 6. Journal latéral tout à droite */
     .game-aside {
         height: 100% !important;
         min-height: 0 !important;
@@ -470,7 +469,6 @@ body.hide-log .game-aside {
         border-color: #3b82f6;
     }
 
-    /* Masquer les titres colonnes desktop et les panneaux inactifs */
     .desktop-panel-title {
         display: none !important;
     }

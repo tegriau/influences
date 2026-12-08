@@ -21,15 +21,16 @@
                 <div class="flex items-center gap-3">
                     <h1 class="text-sm md:text-base font-bold text-amber-400">Influences</h1>
                     <div class="text-xs text-stone-400">Tour <span id="turn-display">1</span> / 7</div>
+                    <span id="online-status-badge" class="hidden text-[11px] font-mono bg-sky-950 text-sky-300 border border-sky-700/70 px-2 py-0.5 rounded-full"></span>
                 </div>
                 <div class="flex space-x-4 md:space-x-6 text-xs md:text-sm">
-                    <div>Joueur 1 : <span id="p1-score" class="font-black text-amber-400">0</span> pts</div>
-                    <div>IA : <span id="p2-score" class="font-black text-blue-400">0</span> pts</div>
+                    <div><span id="p1-label">Joueur 1</span> : <span id="p1-score" class="font-black text-amber-400">0</span> pts</div>
+                    <div><span id="p2-label">Robot (70)</span> : <span id="p2-score" class="font-black text-blue-400">0</span> pts</div>
                 </div>
                 <div class="flex flex-wrap gap-1.5 md:space-x-2">
-                    <!-- <button onclick="exportDataToJson()" class="px-2.5 py-1.5 min-h-[36px] bg-emerald-700 active:bg-emerald-500 hover:bg-emerald-600 text-white rounded text-xs font-bold shadow">
-                        📥 JSON
-                    </button> -->
+                    <button id="btn-open-tutorial" type="button" onclick="startTutorialGame()" class="px-2.5 py-1.5 min-h-[36px] bg-emerald-800/80 active:bg-emerald-600 hover:bg-emerald-700 text-emerald-100 border border-emerald-600/50 rounded text-xs font-bold">
+                        🎓 Tutoriel
+                    </button>
                     <button onclick="toggleRulesModal()" class="px-2.5 py-1.5 min-h-[36px] bg-stone-800 active:bg-stone-600 hover:bg-stone-700 rounded text-xs font-bold">
                         Règles
                     </button>
@@ -41,16 +42,33 @@
                     >
                         📜 Masquer Log
                     </button>
-                    <!-- <button
-                        id="btn-fullscreen"
-                        type="button"
-                        onclick="toggleFullscreen()"
-                        class="px-2.5 py-1.5 min-h-[36px] bg-stone-800 active:bg-stone-600 hover:bg-stone-700 text-stone-200 rounded text-xs font-bold shadow"
-                    >
-                        ⛶ Plein écran
-                    </button> -->
                 </div>
             </header>
+
+            <!-- Bandeau du mode Tutoriel (visible uniquement en mode tutoriel) -->
+            <div id="tutorial-guide-panel" class="hidden bg-emerald-950/75 border border-emerald-600/70 rounded-xl p-2.5 md:p-3 text-xs text-emerald-100 shadow flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                <div class="space-y-0.5 min-w-0">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span class="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-200 font-bold text-[10px] uppercase tracking-wider">
+                            Tutoriel
+                        </span>
+                        <strong id="tutorial-step-title" class="text-amber-300 font-bold"></strong>
+                    </div>
+                    <p id="tutorial-step-text" class="text-stone-200 leading-snug"></p>
+                    <p id="tutorial-hint-box" class="hidden text-[11px] text-emerald-200 bg-emerald-900/60 border border-emerald-700/60 rounded px-2 py-1 mt-1"></p>
+                </div>
+                <div class="flex items-center gap-1.5 flex-shrink-0">
+                    <button id="btn-tutorial-hint" type="button" onclick="toggleTutorialHint()" class="px-2.5 py-1.5 min-h-[34px] bg-emerald-800 hover:bg-emerald-700 text-emerald-100 rounded-lg text-[11px] font-bold border border-emerald-600/60">
+                        💡 Indice
+                    </button>
+                    <button id="btn-tutorial-finish" type="button" onclick="finishTutorialNow()" class="px-2.5 py-1.5 min-h-[34px] bg-amber-600 hover:bg-amber-500 text-stone-950 rounded-lg text-[11px] font-bold">
+                        Voir score
+                    </button>
+                    <button id="btn-tutorial-exit" type="button" onclick="exitTutorialToSetup()" class="px-2.5 py-1.5 min-h-[34px] bg-stone-800 hover:bg-stone-700 text-stone-200 rounded-lg text-[11px] font-bold border border-stone-700">
+                        Quitter
+                    </button>
+                </div>
+            </div>
 
             <!-- Barre de statut -->
             <div id="status-bar" class="text-xs bg-stone-800/80 px-2.5 py-1.5 md:p-2 rounded text-center text-stone-200 font-medium"></div>
@@ -64,7 +82,7 @@
                 <!-- Barre d'onglets (visible uniquement sur smartphone) -->
                 <div class="player-tabs flex items-center gap-1 border-b border-stone-800 pb-1.5">
                     <button type="button" onclick="switchPlayerTab(1, 'nobles')" data-tab="nobles" class="player-tab-btn is-active flex-1 py-1 px-1.5 rounded text-[10px] font-bold truncate">
-                        Vos Nobles
+                        <span id="p1-nobles-tab">Joueur 1 (Nobles)</span>
                     </button>
                     <button type="button" onclick="switchPlayerTab(1, 'mercenary')" data-tab="mercenary" class="player-tab-btn flex-1 py-1 px-1.5 rounded text-[10px] font-bold truncate">
                         Mercenaire
@@ -76,7 +94,7 @@
 
                 <!-- Panneau 1 : Nobles -->
                 <div class="player-tab-panel flex-1 min-w-0" data-panel="nobles">
-                    <div class="desktop-panel-title text-[11px] md:text-xs font-bold text-amber-400 mb-1.5 md:mb-2 truncate">Joueur 1 (Vos Nobles)</div>
+                    <div id="p1-nobles-title" class="desktop-panel-title text-[11px] md:text-xs font-bold text-amber-400 mb-1.5 md:mb-2 truncate">Joueur 1 (Nobles)</div>
                     <div id="p1-nobles" class="flex flex-row space-x-1 overflow-x-auto pb-1"></div>
                 </div>
 
@@ -95,12 +113,12 @@
                 </div>
             </div>
 
-            <!-- IA (Bot) -->
+            <!-- Joueur 2 / Robot -->
             <div class="player-card bg-stone-950 p-2.5 md:p-3 rounded-xl border border-stone-800 shadow flex flex-col md:flex-row md:items-stretch md:justify-between gap-2 md:gap-3" data-player="2" data-active-tab="nobles">
                 <!-- Barre d'onglets (visible uniquement sur smartphone) -->
                 <div class="player-tabs flex items-center gap-1 border-b border-stone-800 pb-1.5">
                     <button type="button" onclick="switchPlayerTab(2, 'nobles')" data-tab="nobles" class="player-tab-btn is-active flex-1 py-1 px-1.5 rounded text-[10px] font-bold truncate">
-                        IA (Nobles)
+                        <span id="p2-nobles-tab">Robot (70) (Nobles)</span>
                     </button>
                     <button type="button" onclick="switchPlayerTab(2, 'mercenary')" data-tab="mercenary" class="player-tab-btn flex-1 py-1 px-1.5 rounded text-[10px] font-bold truncate">
                         Mercenaire
@@ -112,7 +130,7 @@
 
                 <!-- Panneau 1 : Nobles -->
                 <div class="player-tab-panel flex-1 min-w-0" data-panel="nobles">
-                    <div class="desktop-panel-title text-[11px] md:text-xs font-bold text-blue-400 mb-1.5 md:mb-2 truncate">IA (Bot)</div>
+                    <div id="p2-nobles-title" class="desktop-panel-title text-[11px] md:text-xs font-bold text-blue-400 mb-1.5 md:mb-2 truncate">Robot (70) (Nobles)</div>
                     <div id="p2-nobles" class="flex flex-row space-x-1 overflow-x-auto pb-1"></div>
                 </div>
 
@@ -140,7 +158,6 @@
 
         <!-- 4. La Cour centrale -->
         <section class="court-box bg-stone-950 p-2.5 md:p-4 rounded-xl border border-stone-800 shadow flex flex-col justify-center min-h-[11rem] md:min-h-[17rem]">
-            <!-- <div id="circle-info" class="text-[11px] md:text-xs text-stone-400 mb-1.5 md:mb-2 font-medium"></div> -->
             <div id="court-container" class="flex flex-row flex-nowrap justify-start items-center min-h-[9rem] md:min-h-[12.5rem] py-2 md:py-4 overflow-x-auto overflow-y-visible px-2 md:px-4"></div>
         </section>
 
@@ -156,19 +173,65 @@
         <div class="bg-stone-900 border border-stone-700 p-5 md:p-6 rounded-xl max-w-sm w-full text-center space-y-4 shadow-2xl">
             <h3 class="text-sm font-bold text-amber-400">Direction de la Section</h3>
             <p class="text-xs text-stone-300">Dans quelle direction souhaitez-vous appliquer la section ?</p>
+            <div id="tutorial-direction-tip" class="hidden text-[11px] text-emerald-200 bg-emerald-950/80 border border-emerald-700/60 rounded-lg p-2"></div>
             <div class="flex justify-center space-x-3">
-                <button onclick="confirmSectionDirection(-1)" class="px-4 py-2.5 min-h-[44px] bg-stone-800 active:bg-stone-600 hover:bg-stone-700 text-xs font-bold rounded">◄ GAUCHE</button>
-                <button onclick="confirmSectionDirection(1)" class="px-4 py-2.5 min-h-[44px] bg-amber-600 active:bg-amber-400 hover:bg-amber-500 text-stone-950 text-xs font-bold rounded">DROITE ►</button>
+                <button id="btn-dir-left" onclick="confirmSectionDirection(-1)" class="px-4 py-2.5 min-h-[44px] bg-stone-800 active:bg-stone-600 hover:bg-stone-700 text-xs font-bold rounded">◄ GAUCHE</button>
+                <button id="btn-dir-right" onclick="confirmSectionDirection(1)" class="px-4 py-2.5 min-h-[44px] bg-amber-600 active:bg-amber-400 hover:bg-amber-500 text-stone-950 text-xs font-bold rounded">DROITE ►</button>
             </div>
         </div>
     </div>
 
     <!-- Modale règles -->
     <div id="rules-modal" class="hidden fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4">
-        <div class="bg-stone-900 border border-stone-700 p-5 md:p-6 rounded-xl max-w-md w-full space-y-4">
-            <h3 class="text-sm font-bold text-amber-400">Règles du jeu</h3>
-            <p class="text-xs text-stone-300 leading-relaxed">Posez deux sections pour délimiter un cercle de cartes, puis prenez une carte à tour de rôle en appliquant les pouvoirs de maison. Le score s'obtient en multipliant l'influence par le nombre de cartes de la même couleur.</p>
-            <button onclick="toggleRulesModal()" class="w-full py-2.5 min-h-[44px] bg-stone-800 active:bg-stone-600 hover:bg-stone-700 text-xs font-bold rounded">Fermer</button>
+        <div class="bg-stone-900 border border-stone-700 p-5 md:p-6 rounded-xl max-w-lg w-full max-h-[88dvh] flex flex-col gap-4 shadow-2xl text-stone-100">
+            <div class="flex items-center justify-between border-b border-stone-800 pb-2.5">
+                <h3 class="text-sm md:text-base font-bold text-amber-400">Règles du jeu — Influences</h3>
+                <button onclick="toggleRulesModal()" class="px-2 py-1 rounded bg-stone-800 hover:bg-stone-700 text-xs font-bold text-stone-300">✕</button>
+            </div>
+
+            <div class="overflow-y-auto space-y-3 text-xs text-stone-300 leading-relaxed pr-1">
+                <div class="bg-stone-950/70 border border-stone-800 rounded-lg p-3 space-y-1">
+                    <div class="font-bold text-amber-300 uppercase tracking-wider text-[11px]">Objectif de la partie</div>
+                    <p>La partie se joue en <strong class="text-stone-100">7 tours maximum</strong> (ou s'arrête dès qu'il reste 2 cartes ou moins dans la Cour). À la fin, cumulez le maximum de points d'influence en réunissant des Nobles d'une même Maison et en développant leur influence.</p>
+                </div>
+
+                <div class="bg-stone-950/70 border border-stone-800 rounded-lg p-3 space-y-1.5">
+                    <div class="font-bold text-sky-400 uppercase tracking-wider text-[11px]">Phase 1 — Délimitation du Cercle</div>
+                    <p><strong class="text-stone-100">1. Première Section :</strong> le joueur actif choisit une carte de la Cour et indique le sens de lecture (<strong class="text-stone-100">◄ Gauche</strong> ou <strong class="text-stone-100">Droite ►</strong>).</p>
+                    <p><strong class="text-stone-100">2. Seconde Section (Fermeture) :</strong> l'autre joueur choisit une seconde carte différente pour fermer la section et former un <strong class="text-amber-300">Cercle d'au moins 2 cartes</strong>.</p>
+                </div>
+
+                <div class="bg-stone-950/70 border border-stone-800 rounded-lg p-3 space-y-1.5">
+                    <div class="font-bold text-emerald-400 uppercase tracking-wider text-[11px]">Phase 2 — Prise de carte & Pouvoirs</div>
+                    <p>À tour de rôle (en commençant par le premier joueur du tour), chaque joueur prend <strong class="text-stone-100">1 carte dans le Cercle</strong> :</p>
+                    <ul class="list-disc pl-4 space-y-1 text-stone-300">
+                        <li><strong class="text-stone-100">Influence de base :</strong> égale au nombre de cartes de la même Maison présentes dans le Cercle au moment de la prise (bornée entre <strong class="text-stone-100">1 et 4</strong>).</li>
+                        <li><strong class="text-stone-100">Pouvoir de Maison :</strong> s'applique immédiatement lorsque vous prenez un Noble (retourner un Noble, gagner +1 influence hors Vert, défausser un Lion d'Or pour redistribuer son influence, ou ajuster l'influence des Cerfs d'Argent selon vos Maisons).</li>
+                        <li><strong class="text-stone-100">Mercenaire :</strong> conservé à part jusqu'à la fin de la partie, puis assigné à une Maison avec <strong class="text-stone-100">0 d'influence</strong> (mais compte pour le nombre de cartes de cette Maison).</li>
+                    </ul>
+                </div>
+
+                <div class="bg-stone-950/70 border border-stone-800 rounded-lg p-3 space-y-1.5">
+                    <div class="font-bold text-purple-400 uppercase tracking-wider text-[11px]">Fin de partie & Superpouvoirs</div>
+                    <p>À la fin des 7 tours (ou dès que la Cour ≤ 2 cartes), les effets de fin de partie se résolvent dans l'ordre :</p>
+                    <ul class="list-disc pl-4 space-y-1 text-stone-300">
+                        <li><strong class="text-stone-100">Superpouvoirs liés aux sceaux & Maisons :</strong> récupération des Nobles jaunes défaussés (2 sceaux jaunes), +1 influence sur les Nobles verts (2 sceaux verts), retournement d'un Noble (2 sceaux noirs) et retournement des Loups Rouges (+1 influence sur les cartes ayant un verso rouge si au moins 2 retournées).</li>
+                        <li><strong class="text-stone-100">Pouvoir Bleu :</strong> si vous possédez un Noble Bleu et avez la majorité du score Bleu, vous récupérez une carte de la Cour (avec une influence égale au nombre de vos Nobles Bleus ; et si l'écart de score Bleu est d'au moins <strong class="text-stone-100">15 points</strong>, vous choisissez aussi la Maison d'accueil).</li>
+                        <li><strong class="text-stone-100">Mercenaires :</strong> chaque Mercenaire est rattaché à la Maison choisie avec <strong class="text-stone-100">0 d'influence</strong>.</li>
+                    </ul>
+                </div>
+
+                <div class="bg-stone-950/70 border border-stone-800 rounded-lg p-3 space-y-1">
+                    <div class="font-bold text-amber-400 uppercase tracking-wider text-[11px]">Calcul final des points</div>
+                    <p>Pour chacun de vos Nobles (y compris ceux rattachés en fin de partie), on multiplie :</p>
+                    <p class="font-mono text-amber-300 bg-stone-900 px-2.5 py-1.5 rounded border border-stone-800 text-center">
+                        Points de la carte = (Influence de la carte) × (Nombre de cartes de la même Maison)
+                    </p>
+                    <p>Le score total est la somme des points de toutes vos cartes. Le joueur avec le score le plus élevé remporte la partie.</p>
+                </div>
+            </div>
+
+            <button onclick="toggleRulesModal()" class="w-full py-2.5 min-h-[44px] bg-stone-800 active:bg-stone-600 hover:bg-stone-700 text-xs font-bold rounded flex-shrink-0">Fermer</button>
         </div>
     </div>
 
